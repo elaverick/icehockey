@@ -3,7 +3,8 @@ import { test, expect } from '@playwright/test';
 const snapshot = (page) => page.evaluate(() => window.__ICE_HOCKEY__?.getSnapshot());
 
 async function startGame(page, skipOpeningFaceoff = true) {
-  await startGame(page);
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
   if (skipOpeningFaceoff) {
     await page.evaluate(() => window.__ICE_HOCKEY__.skipFaceoffForTest(0));
   }
