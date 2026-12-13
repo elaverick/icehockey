@@ -335,8 +335,9 @@ function selectPlayer(manual = false) {
   if (!available.length) return;
 
   if (manual) {
-    // Enter is context-sensitive: with possession it is a pass; without
-    // possession it cycles through the live nearest-to-puck player ranking.
+    // Re-sort against the puck on every press. Resolve the previous selection
+    // against this fresh ranking so players naturally move through the cycle
+    // as the puck and skaters change position.
     const currentIndex = available.findIndex((p) => p.id === selectedPlayerId);
     const target = !manualSelectionCycleActive || currentIndex < 0
       ? available[0]
