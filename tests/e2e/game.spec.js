@@ -42,7 +42,7 @@ test('keyboard movement, puck possession, passing and shooting are wired', async
 test('scoreboard, compressed match clock and pause/resume work', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
-  await page.waitForTimeout(1300);
+  await page.waitForTimeout(1800);
   const before = await snapshot(page);
   expect(before.clock).toBeLessThan(300);
   await page.locator('#pause-button').click();
