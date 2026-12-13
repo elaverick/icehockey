@@ -448,7 +448,13 @@ function chooseAIBehaviour(p) {
 }
 
 function updatePlayers(dt, input) {
-  manualSelectTimer = Math.max(0, manualSelectTimer - dt);
+  // Keep manual control stable while the player is steering. Auto-selection
+  // resumes shortly after the directional input is released.
+  if (Math.hypot(input.move.x, input.move.y) > 0.05) {
+    manualSelectTimer = 1.25;
+  } else {
+    manualSelectTimer = Math.max(0, manualSelectTimer - dt);
+  }
   if (manualSelectTimer <= 0) selectPlayer(false);
   const selected = controlledPlayer();
   for (const team of teams) {
