@@ -158,13 +158,14 @@ test('the shared action control aims while held, shoots with possession and chec
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
   await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
+  const shooterId = (await snapshot(page)).selectedPlayer;
   await page.keyboard.down('x');
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview?.mode).toBe('shoot');
   await page.keyboard.up('x');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'shot');
   const afterShot = await snapshot(page);
-  const shotSprite = afterShot.playerSprites.find((p) => p.id === afterShot.selectedPlayer);
+  const shotSprite = afterShot.playerSprites.find((p) => p.id === shooterId);
   expect(shotSprite.state).toBe('shoot');
   expect(shotSprite.row).toBe(2);
   expect(Math.hypot(afterShot.puck.vx, afterShot.puck.vy)).toBeGreaterThan(0);
@@ -281,4 +282,29 @@ test('player sprite is drawn over an overlapping loose puck', async ({ page }, t
   });
   await page.waitForTimeout(120);
   await page.screenshot({ path: testInfo.outputPath('pixel-player-over-puck-z-order.png'), fullPage: true });
+});
+
+test('skating animates through two stride frames and diagonal facing uses an eight-way column', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPosition(1000, 840));
+  const playerId = (await snapshot(page)).selectedPlayer;
+  await page.keyboard.down('ArrowRight');
+  const frames = new Set();
+  for (let i = 0; i < 10; i += 1) {
+    await page.waitForTimeout(50);
+    const visual = (await snapshot(page)).playerSprites.find((p) => p.id === playerId);
+    frames.add(visual.row);
+  }
+  await page.keyboard.up('ArrowRight');
+  expect([...frames].some((row) => row === 0)).toBe(true);
+  expect([...frames].some((row) => row === 1)).toBe(true);
+
+  await page.keyboard.down('ArrowUp');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(100);
+  expect((await snapshot(page)).playerSprites.find((p) => p.id === playerId).facing).toBe(1);
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.up('ArrowRight');
 });
