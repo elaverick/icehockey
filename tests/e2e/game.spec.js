@@ -26,15 +26,20 @@ test('keyboard movement, puck possession, passing and shooting are wired', async
   await page.keyboard.up('ArrowRight');
   const afterMove = await snapshot(page);
   expect(afterMove.selectedPosition.x).toBeGreaterThan(before.selectedPosition.x);
-  await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
-  await page.evaluate(() => window.__ICE_HOCKEY__.pass());
-  const afterPass = await snapshot(page);
+  const afterPass = await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerPuck();
+    game.pass();
+    return game.getSnapshot();
+  });
   expect(afterPass.puck.owner).toBe(null);
   expect(Math.hypot(afterPass.puck.vx, afterPass.puck.vy)).toBeGreaterThan(200);
-  await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
-  await page.evaluate(() => window.__ICE_HOCKEY__.shoot());
-  await page.waitForTimeout(100);
-  const afterShot = await snapshot(page);
+  const afterShot = await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerPuck();
+    game.shoot();
+    return game.getSnapshot();
+  });
   expect(afterShot.puck.owner).toBe(null);
   expect(Math.hypot(afterShot.puck.vx, afterShot.puck.vy)).toBeGreaterThan(300);
 });
