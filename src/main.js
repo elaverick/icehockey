@@ -8,8 +8,8 @@ const VIEW = { width: 1280, height: 720 };
 const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORLD.bottom, centreX: WORLD.centreX, centreY: WORLD.centreY };
 const GOAL_Y = WORLD.centreY;
 const GOAL_HALF = GOAL_HALF_WIDTH;
-const PUCK_DRAW_WIDTH = 42;
-const PUCK_DRAW_HEIGHT = 28;
+const PUCK_DRAW_WIDTH = 24;
+const PUCK_DRAW_HEIGHT = 18;
 const TEAMS = [
   { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
   { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
@@ -870,13 +870,12 @@ function drawPlayer(ctx, p) {
 }
 
 function drawPuck(ctx) {
-  // Compact, chunky puck sprite. The logical viewport is 1:1 with rink units,
-  // so 36x24 keeps the silhouette clearly visible instead of collapsing to a line.
+  // Native-size pixel sprite: keep the 24x18 silhouette intact and avoid stretching.
   for (const trail of puck.trail) {
     const alpha = clamp(trail.life / 0.28, 0, 1) * 0.36;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = '#263448';
-    ctx.fillRect(Math.round(trail.x) - 3, Math.round(trail.y) - 2, 6, 3);
+    ctx.fillRect(Math.round(trail.x) - 2, Math.round(trail.y) - 1, 4, 2);
   }
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = false;
@@ -885,12 +884,12 @@ function drawPuck(ctx) {
   } else {
     // A deliberately chunky fallback while the PNG is still loading.
     ctx.fillStyle = '#080b12';
-    ctx.fillRect(Math.round(puck.x) - 18, Math.round(puck.y) - 7, 36, 14);
-    ctx.fillRect(Math.round(puck.x) - 13, Math.round(puck.y) - 10, 26, 3);
+    ctx.fillRect(Math.round(puck.x) - 10, Math.round(puck.y) - 6, 20, 12);
+    ctx.fillRect(Math.round(puck.x) - 7, Math.round(puck.y) - 8, 14, 2);
     ctx.fillStyle = '#41495b';
-    ctx.fillRect(Math.round(puck.x) - 14, Math.round(puck.y) - 7, 28, 5);
+    ctx.fillRect(Math.round(puck.x) - 8, Math.round(puck.y) - 5, 16, 4);
     ctx.fillStyle = '#9ba9bd';
-    ctx.fillRect(Math.round(puck.x) - 10, Math.round(puck.y) - 6, 5, 2);
+    ctx.fillRect(Math.round(puck.x) - 5, Math.round(puck.y) - 4, 3, 1);
   }
 }
 

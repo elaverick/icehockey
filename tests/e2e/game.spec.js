@@ -124,9 +124,9 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }, testIn
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puckSprite.ready === true);
   const visual = (await snapshot(page)).puckSprite;
   expect(visual.sourceWidth).toBe(24);
-  expect(visual.sourceHeight).toBe(16);
-  expect(visual.renderWidth).toBe(42);
-  expect(visual.renderHeight).toBe(28);
+  expect(visual.sourceHeight).toBe(18);
+  expect(visual.renderWidth).toBe(24);
+  expect(visual.renderHeight).toBe(18);
   expect(visual.renderHeight).toBeGreaterThan(visual.sourceHeight);
   // Freeze the game, put the puck in unobstructed ice, and capture it after
   // the opening callout has faded so the screenshot is useful for visual QA.
