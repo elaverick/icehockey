@@ -213,7 +213,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
     for (const id of skaters) {
       if (id !== carrierId && id !== receiverId) {
         const [x, y] = safePositions[safeIndex++];
-        game.setPlayerPosition(id, x, y);
+        game.setPlayerPosition(id, x, y, true);
       }
     }
     game.setPlayerPosition(receiverId, 1000, 500);
