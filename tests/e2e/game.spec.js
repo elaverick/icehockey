@@ -38,7 +38,9 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
     .toBe('faceoff-stick-right');
 
   await page.keyboard.press(' ');
+  await page.waitForTimeout(45);
   await page.keyboard.press('Enter');
+  await page.waitForTimeout(45);
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
   expect(pushed.faceoff.progress).toBeGreaterThan(0.2);
@@ -73,7 +75,7 @@ test('face-off ends immediately when Oslo pushes the marker to the far edge', as
 test('face-off resolves on its three-second limit and awards the puck', async ({ page }) => {
   await startGame(page, false);
   const started = Date.now();
-  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result', { timeout: 5000 });
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result', undefined, { timeout: 5000 });
   const elapsed = Date.now() - started;
   const result = await snapshot(page);
   expect(elapsed).toBeGreaterThanOrEqual(2700);
