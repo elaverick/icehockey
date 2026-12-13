@@ -179,7 +179,7 @@ test('the shared action control aims while held, shoots with possession and chec
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview).toBe(null);
   await page.keyboard.up('x');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().successfulChecks > beforeChecks);
+  await page.waitForFunction((count) => window.__ICE_HOCKEY__.getSnapshot().successfulChecks > count, beforeChecks);
 });
 
 test('puck renders as a visible multi-row pixel sprite', async ({ page }, testInfo) => {
