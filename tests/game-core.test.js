@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PERIOD_SECONDS, CLOCK_RATE, WORLD, normalize, directionIndex, formatClock, shotVelocity, isIcingAttempt, resolveBoardBounce, accelerate } from '../src/game-core.js';
+
+test('five-minute periods use the compressed clock', () => {
+  assert.equal(PERIOD_SECONDS, 300);
+  assert.equal(CLOCK_RATE, 4);
+  assert.equal(PERIOD_SECONDS / CLOCK_RATE, 75);
+});
+
+test('clock formatting clamps and pads values', () => {
+  assert.equal(formatClock(300), '5:00');
+  assert.equal(formatClock(61), '1:01');
+  assert.equal(formatClock(9), '0:09');
+  assert.equal(formatClock(-10), '0:00');
+});
+
+test('direction vectors normalise and map to the four sprite facings', () => {
+  assert.deepEqual(normalize(3, 4), { x: 0.6, y: 0.8 });
+  assert.deepEqual(normalize(0, 0), { x: 0, y: 0 });
+  assert.equal(directionIndex(1, 0), 1);
+  assert.equal(directionIndex(0, 1), 2);
+  assert.equal(directionIndex(-1, 0), 3);
+  assert.equal(directionIndex(0, -1), 0);
+});
+
+test('shot power is clamped and the puck moves in the intended aim direction', () => {
+  const shot = shotVelocity(3, 4, 9, 600);
+  assert.ok(Math.abs(Math.hypot(shot.x, shot.y) - 750) < 0.001);
+  assert.ok(shot.x > 0 && shot.y > 0);
+  const minimum = shotVelocity(1, 0, 0, 600);
+  assert.equal(minimum.x, 240);
+});
+
+test('icing requires a defensive-zone dump across the red line and goal line untouched', () => {
+  const attempt = { launchX: 650, puckX: WORLD.right - 20, attackDirection: 1, crossedRedLine: true, touchedAfterLaunch: false };
+  assert.equal(isIcingAttempt(attempt), true);
+  assert.equal(isIcingAttempt({ ...attempt, touchedAfterLaunch: true }), false);
+  assert.equal(isIcingAttempt({ ...attempt, crossedRedLine: false }), false);
+  assert.equal(isIcingAttempt({ ...attempt, launchX: 1500 }), false);
+});
+
+test('board bounces reverse velocity with arcade restitution', () => {
+  assert.deepEqual(resolveBoardBounce(-2, -100, 0, 100), { position: 0, velocity: 72 });
+  assert.deepEqual(resolveBoardBounce(105, 100, 0, 100), { position: 100, velocity: -72 });
+});
+
+test('movement acceleration is responsive, capped and damped when released', () => {
+  const accelerated = accelerate({ x: 0, y: 0 }, { x: 1, y: 0 }, 250, 1000, 3, 0.1);
+  assert.equal(accelerated.x, 100);
+  assert.equal(accelerated.y, 0);
+  const capped = accelerate({ x: 240, y: 0 }, { x: 1, y: 0 }, 250, 1000, 3, 0.1);
+  assert.equal(capped.x, 250);
+  const drifting = accelerate({ x: 100, y: 0 }, { x: 0, y: 0 }, 250, 1000, 3, 0.1);
+  assert.ok(drifting.x < 100 && drifting.x > 0);
+});

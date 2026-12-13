@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d39">
+  <meta name="description" content="Ice Hockey — a fast, colourful arcade hockey game inspired by 1990s sports classics.">
+  <title>ICE HOCKEY — Arcade League</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet">
+    <header class="topbar">
+      <a class="brand" href="#game" aria-label="Ice Hockey home">
+        <span class="brand-mark">ICE</span><span class="brand-name">HOCKEY</span>
+        <span class="brand-tag">ARCADE LEAGUE</span>
+      </a>
+      <div class="match-score" aria-live="polite">
+        <div class="team-score home-score"><span class="team-dot home-dot"></span><span id="home-short">PIONEERS</span><strong id="home-score">0</strong></div>
+        <div class="score-divider">:</div>
+        <div class="team-score away-score"><strong id="away-score">0</strong><span id="away-short">ICEBREAKERS</span><span class="team-dot away-dot"></span></div>
+      </div>
+      <div class="period-clock">
+        <span class="period-label" id="period-label">1ST PERIOD</span>
+        <strong id="clock">5:00</strong>
+      </div>
+      <button id="pause-button" class="icon-button" type="button" aria-label="Pause game" title="Pause (Esc)">Ⅱ</button>
+    </header>
+
+    <section class="rink-frame" id="game" aria-label="Ice hockey game">
+      <div class="rink-topline"><span>● LIVE MATCH</span><span id="game-status">FACEOFF</span><span class="rink-badge">PRO LEAGUE 96</span></div>
+      <div class="playfield" id="playfield">
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Ice hockey rink and players"></canvas>
+        <div class="center-callout" id="center-callout" aria-live="assertive">
+          <span class="callout-kicker">ARCADE LEAGUE</span>
+          <strong id="callout-title">LET'S PLAY HOCKEY!</strong>
+          <span id="callout-subtitle">The puck is down. You're up.</span>
+        </div>
+        <div class="pause-overlay hidden" id="pause-overlay">
+          <div class="overlay-card"><span class="overlay-kicker">TIME OUT</span><h1>PAUSED</h1><p>Catch your breath, coach.</p><button id="resume-button" class="primary-button" type="button">BACK TO THE ICE</button></div>
+        </div>
+        <div class="period-overlay hidden" id="period-overlay">
+          <div class="overlay-card"><span class="overlay-kicker" id="intermission-kicker">INTERMISSION</span><h1 id="intermission-title">END OF PERIOD</h1><p id="intermission-subtitle">The teams switch ends.</p></div>
+        </div>
+      </div>
+      <div class="rink-footer"><span><b class="keycap">W</b><b class="keycap">A</b><b class="keycap">S</b><b class="keycap">D</b> MOVE</span><span><b class="keycap">Z</b> PASS <b class="keycap">X</b> SHOOT <b class="keycap">C</b> SWITCH <b class="keycap">F</b> CHECK</span><span class="gamepad-hint">GAMEPAD READY</span></div>
+    </section>
+
+    <footer class="bottom-bar">
+      <div class="team-label home-label"><span class="team-crest">P</span><div><strong>PORTLAND PIONEERS</strong><small>HOME · RED / CREAM</small></div></div>
+      <div class="bottom-center"><span class="live-dot"></span> <span id="bottom-status">PUCK DROP IN PROGRESS</span></div>
+      <div class="team-label away-label"><div><strong>OSLO ICEBREAKERS</strong><small>AWAY · BLUE / GOLD</small></div><span class="team-crest away-crest">I</span></div>
+    </footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

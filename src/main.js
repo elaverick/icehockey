@@ -1,0 +1,961 @@
+import {
+  PERIOD_SECONDS, CLOCK_RATE, WORLD, clamp, normalize, directionIndex,
+  formatClock, shotVelocity, isIcingAttempt, resolveBoardBounce, accelerate
+} from './game-core.js';
+
+const VIEW = { width: 1280, height: 720 };
+const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORLD.bottom, centreX: WORLD.centreX, centreY: WORLD.centreY };
+const GOAL_Y = WORLD.centreY;
+const GOAL_HALF = 91;
+const PLAYER_RADIUS = 29;
+const PUCK_RADIUS = 10;
+const TEAMS = [
+  { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
+  { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
+];
+const ROLE_LAYOUT = [
+  { role: 'C', x: -80, y: 0 },
+  { role: 'LW', x: -205, y: -205 },
+  { role: 'RW', x: -205, y: 205 },
+  { role: 'LD', x: -380, y: -105 },
+  { role: 'RD', x: -380, y: 105 }
+];
+const $ = (id) => document.getElementById(id);
+const ui = {
+  homeScore: $('home-score'), awayScore: $('away-score'), clock: $('clock'), period: $('period-label'),
+  status: $('game-status'), bottomStatus: $('bottom-status'), pause: $('pause-button'),
+  pauseOverlay: $('pause-overlay'), periodOverlay: $('period-overlay'), callout: $('center-callout'),
+  calloutTitle: $('callout-title'), calloutSubtitle: $('callout-subtitle'), toast: $('toast'),
+  intermissionKicker: $('intermission-kicker'), intermissionTitle: $('intermission-title'),
+  intermissionSubtitle: $('intermission-subtitle')
+};
+
+const canvas = $('game-canvas');
+let renderCanvas = canvas;
+let context = canvas.getContext('2d', { alpha: false });
+let pixiTexture = null;
+let rendererName = 'Canvas fallback';
+let pixiApplication = null;
+let pixiDisplay = null;
+let audioContext = null;
+let spriteSheet = new Image();
+spriteSheet.src = './assets/players.png';
+let spritesReady = false;
+spriteSheet.addEventListener('load', () => { spritesReady = true; });
+
+const keys = new Set();
+const pressed = new Set();
+const gamepads = new Map();
+let lastGamepadButtons = [];
+let lastFrame = performance.now();
+let hudAccumulator = 0;
+let toastTimer = 0;
+let calloutTimer = 3.8;
+let faceoffCountdown = 1.1;
+let manualSelectTimer = 0;
+let checkCooldown = 0;
+let intermissionTimer = 0;
+let previousState = 'live';
+let lastSelected = null;
+let selectedPlayerId = null;
+let camera = { x: WORLD.centreX, y: WORLD.centreY };
+let goalFlash = 0;
+let goalBanner = '';
+let particles = [];
+let state = 'live'; // live | paused | intermission | complete
+let gameSeconds = PERIOD_SECONDS;
+let period = 1;
+let homeDirection = 1;
+let matchElapsed = 0;
+let activeRulesMessage = '';
+let icingLaunch = null;
+
+const puck = { x: WORLD.centreX, y: WORLD.centreY, vx: 0, vy: 0, owner: null, lastTouchTeam: null, lastShot: null, trail: [] };
+const teams = TEAMS.map((team) => ({ ...team, players: [] }));
+
+function player(teamIndex, number, role, x, y, goalie = false) {
+  return {
+    id: `${teamIndex}-${number}`, team: teamIndex, number, role, goalie,
+    x, y, vx: 0, vy: 0, aimX: teamIndex === 0 ? 1 : -1, aimY: 0,
+    active: true, inPenaltyBox: false, aiCooldown: Math.random() * 0.8,
+    checkWindup: 0, animation: Math.random() * 6, facing: teamIndex === 0 ? 1 : 3
+  };
+}
+
+function setupTeams() {
+  for (let teamIndex = 0; teamIndex < 2; teamIndex += 1) {
+    const direction = teamIndex === 0 ? homeDirection : -homeDirection;
+    const goalX = direction > 0 ? WORLD.left + 105 : WORLD.right - 105;
+    const goalie = player(teamIndex, 1, 'G', goalX, GOAL_Y, true);
+    teams[teamIndex].players = [goalie];
+    ROLE_LAYOUT.forEach((slot, index) => {
+      const x = WORLD.centreX + slot.x * direction;
+      const y = GOAL_Y + slot.y;
+      teams[teamIndex].players.push(player(teamIndex, index + 2, slot.role, x, y));
+    });
+  }
+  selectedPlayerId = teams[0].players.find((p) => p.role === 'C')?.id ?? teams[0].players[1].id;
+}
+
+function allPlayers() { return teams.flatMap((team) => team.players); }
+function findPlayer(id) { return allPlayers().find((p) => p.id === id); }
+function controlledPlayer() { return findPlayer(selectedPlayerId) ?? teams[0].players[1]; }
+function ownerPlayer() { return puck.owner ? findPlayer(puck.owner) : null; }
+function otherTeam(index) { return index === 0 ? 1 : 0; }
+function attackGoalX(teamIndex) { return teams[teamIndex].direction > 0 ? WORLD.right - 105 : WORLD.left + 105; }
+function ownGoalX(teamIndex) { return teams[teamIndex].direction > 0 ? WORLD.left + 105 : WORLD.right - 105; }
+function ordinal(number) { return number === 1 ? '1ST' : number === 2 ? '2ND' : '3RD'; }
+
+function flashCallout(title, subtitle, duration = 2.2) {
+  ui.calloutTitle.textContent = title;
+  ui.calloutSubtitle.textContent = subtitle;
+  ui.callout.classList.remove('fade');
+  calloutTimer = duration;
+}
+
+function showToast(message, duration = 1.9) {
+  ui.toast.textContent = message;
+  ui.toast.classList.add('show');
+  toastTimer = duration;
+}
+
+function showRulesMessage(message) {
+  activeRulesMessage = message;
+  ui.status.textContent = message.toUpperCase();
+  ui.bottomStatus.textContent = message.toUpperCase();
+}
+
+function resetPuck() {
+  puck.x = WORLD.centreX;
+  puck.y = WORLD.centreY;
+  puck.vx = 0;
+  puck.vy = 0;
+  puck.owner = null;
+  puck.lastTouchTeam = null;
+  puck.lastShot = null;
+  puck.trail.length = 0;
+  icingLaunch = null;
+}
+
+function resetFaceoff(celebrate = false) {
+  setupTeams();
+  resetPuck();
+  faceoffCountdown = celebrate ? 0.85 : 0.65;
+  if (celebrate) {
+    flashCallout(goalBanner || 'GOAL!', 'Back to centre ice!', 2.0);
+    goalFlash = 1.6;
+    makeGoalParticles(WORLD.centreX, WORLD.centreY);
+  }
+}
+
+function makeGoalParticles(x, y) {
+  const palette = ['#fff2cc', '#ffcd55', '#e94d5a', '#4e77ed', '#72e2c1'];
+  for (let i = 0; i < 55; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 110 + Math.random() * 300;
+    particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1.3 + Math.random() * 1.5, maxLife: 2.8, size: 3 + Math.random() * 5, color: palette[Math.floor(Math.random() * palette.length)] });
+  }
+}
+
+function updatePeriodClock(dt) {
+  if (faceoffCountdown > 0) {
+    faceoffCountdown = Math.max(0, faceoffCountdown - dt);
+    if (faceoffCountdown === 0) showRulesMessage('PLAY ON');
+    return;
+  }
+  gameSeconds = Math.max(0, gameSeconds - dt * CLOCK_RATE);
+  if (gameSeconds <= 0) {
+    if (period < 3) {
+      state = 'intermission';
+      intermissionTimer = 3.7;
+      ui.periodOverlay.classList.remove('hidden');
+      ui.intermissionKicker.textContent = 'INTERMISSION';
+      ui.intermissionTitle.textContent = `${ordinal(period)} PERIOD OVER`;
+      ui.intermissionSubtitle.textContent = 'Change ends, catch your breath.';
+      showRulesMessage('INTERMISSION');
+    } else {
+      state = 'complete';
+      ui.periodOverlay.classList.remove('hidden');
+      ui.intermissionKicker.textContent = 'FINAL HORN';
+      ui.intermissionTitle.textContent = teams[0].score === teams[1].score ? 'IT’S A TIE!' : teams[0].score > teams[1].score ? 'PIONEERS WIN!' : 'ICEBREAKERS WIN!';
+      ui.intermissionSubtitle.textContent = `${teams[0].score} — ${teams[1].score} · Press R to play again`;
+      flashCallout('FINAL HORN', 'Press R to start another match.', 999);
+      showRulesMessage('FINAL');
+    }
+  }
+}
+
+function startNextPeriod() {
+  period += 1;
+  homeDirection *= -1;
+  teams[0].direction = homeDirection;
+  teams[1].direction = -homeDirection;
+  gameSeconds = PERIOD_SECONDS;
+  state = 'live';
+  ui.periodOverlay.classList.add('hidden');
+  resetFaceoff(false);
+  flashCallout(`${ordinal(period)} PERIOD`, 'New ends. Same game. Let’s go!', 2.0);
+  showRulesMessage('FACEOFF');
+}
+
+function restartMatch() {
+  period = 1;
+  gameSeconds = PERIOD_SECONDS;
+  homeDirection = 1;
+  matchElapsed = 0;
+  for (const team of teams) { team.score = 0; team.penaltyTime = 0; team.penaltyPlayer = null; team.direction = team.index === 0 ? 1 : -1; }
+  state = 'live';
+  ui.periodOverlay.classList.add('hidden');
+  ui.pauseOverlay.classList.add('hidden');
+  resetFaceoff(false);
+  flashCallout('LET’S PLAY HOCKEY!', 'The puck is down. You’re up.', 2.8);
+  syncHud(true);
+}
+
+function scoreGoal(scoringTeam) {
+  if (state !== 'live') return;
+  teams[scoringTeam].score += 1;
+  goalBanner = scoringTeam === 0 ? 'PIONEERS SCORE!' : 'ICEBREAKERS SCORE!';
+  playSfx('goal');
+  const scorer = ownerPlayer();
+  const scorerName = scorer ? `#${scorer.number} ${scorer.role}` : 'WHAT A FINISH';
+  flashCallout(goalBanner, scorerName, 2.0);
+  showRulesMessage('GOAL!');
+  state = 'intermission';
+  intermissionTimer = 2.2;
+  goalFlash = 1.7;
+  makeGoalParticles(puck.x, puck.y);
+  resetPuck();
+  syncHud(true);
+}
+
+function resumeAfterGoal() {
+  state = 'live';
+  resetFaceoff(true);
+  showRulesMessage('FACEOFF');
+}
+
+function callIcing(teamIndex) {
+  goalBanner = 'ICING!';
+  showToast('ICING — FACE-OFF BACK IN YOUR ZONE');
+  playSfx('whistle');
+  showRulesMessage('ICING');
+  state = 'intermission';
+  intermissionTimer = 1.2;
+  icingLaunch = null;
+  resetPuck();
+  // The restart is intentionally quick; this is an arcade interpretation of icing.
+  if (teamIndex === 0) selectedPlayerId = teams[0].players[1].id;
+}
+
+function assignPenalty(teamIndex, reason = 'TRIPPING') {
+  const team = teams[teamIndex];
+  if (team.penaltyTime > 0) return;
+  const candidates = team.players.filter((p) => !p.goalie && p.active);
+  const penalized = candidates.sort((a, b) => distance(b, puck) - distance(a, puck))[0];
+  if (!penalized) return;
+  penalized.inPenaltyBox = true;
+  penalized.active = false;
+  team.penaltyPlayer = penalized.id;
+  team.penaltyTime = 120;
+  showToast(`${reason} — 2 MINUTE PENALTY`);
+  playSfx('whistle');
+  flashCallout('POWER PLAY!', teamIndex === 0 ? 'Pioneers down a skater.' : 'Icebreakers down a skater.', 2.2);
+  showRulesMessage('PENALTY');
+}
+
+function updatePenaltyClock(dt) {
+  for (const team of teams) {
+    if (team.penaltyTime <= 0) continue;
+    team.penaltyTime = Math.max(0, team.penaltyTime - dt * CLOCK_RATE);
+    if (team.penaltyTime === 0 && team.penaltyPlayer) {
+      const released = findPlayer(team.penaltyPlayer);
+      if (released) { released.active = true; released.inPenaltyBox = false; released.vx = 0; released.vy = 0; }
+      team.penaltyPlayer = null;
+      showToast('FULL STRENGTH RESTORED');
+    }
+  }
+}
+
+function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function angleDot(ax, ay, bx, by) { const a = normalize(ax, ay); const b = normalize(bx, by); return a.x * b.x + a.y * b.y; }
+
+function selectPlayer(manual = false) {
+  const available = teams[0].players.filter((p) => !p.goalie && p.active);
+  if (!available.length) return;
+  if (manual) {
+    const currentIndex = available.findIndex((p) => p.id === selectedPlayerId);
+    selectedPlayerId = available[(currentIndex + 1) % available.length].id;
+    manualSelectTimer = 2.5;
+    showToast(`CONTROL: ${available[(currentIndex + 1) % available.length].role}` , 0.9);
+    return;
+  }
+  const carrier = ownerPlayer();
+  if (carrier && carrier.team === 0 && !carrier.goalie) { selectedPlayerId = carrier.id; return; }
+  const closest = available.reduce((best, current) => distance(current, puck) < distance(best, puck) ? current : best, available[0]);
+  selectedPlayerId = closest.id;
+}
+
+function readInput() {
+  const x = (keys.has('ArrowRight') || keys.has('d') || keys.has('D') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') || keys.has('A') ? 1 : 0);
+  const y = (keys.has('ArrowDown') || keys.has('s') || keys.has('S') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') || keys.has('W') ? 1 : 0);
+  let move = normalize(x, y);
+  let pass = pressed.has('z') || pressed.has('Z');
+  let shoot = pressed.has('x') || pressed.has('X') || pressed.has(' ');
+  let check = pressed.has('f') || pressed.has('F');
+  let switchPlayer = pressed.has('c') || pressed.has('C') || pressed.has('Tab');
+  let pause = pressed.has('Escape');
+  const gamepad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
+  if (gamepad) {
+    const axes = gamepad.axes ?? [];
+    const gx = Math.abs(axes[0] ?? 0) > 0.18 ? axes[0] : ((gamepad.buttons?.[15]?.pressed ? 1 : 0) - (gamepad.buttons?.[14]?.pressed ? 1 : 0));
+    const gy = Math.abs(axes[1] ?? 0) > 0.18 ? axes[1] : ((gamepad.buttons?.[13]?.pressed ? 1 : 0) - (gamepad.buttons?.[12]?.pressed ? 1 : 0));
+    if (Math.hypot(gx, gy) > 0.18) move = normalize(gx, gy);
+    const buttonPressed = (index) => Boolean(gamepad.buttons?.[index]?.pressed && !lastGamepadButtons[index]);
+    pass ||= buttonPressed(0);
+    shoot ||= buttonPressed(2) || buttonPressed(7);
+    check ||= buttonPressed(1);
+    switchPlayer ||= buttonPressed(3);
+    pause ||= buttonPressed(9);
+    lastGamepadButtons = (gamepad.buttons ?? []).map((button) => Boolean(button.pressed));
+  }
+  return { move, pass, shoot, check, switchPlayer, pause };
+}
+
+function handleActionInput(input) {
+  if (input.pause) { togglePause(); return; }
+  if (input.switchPlayer) selectPlayer(true);
+  if (state !== 'live' || faceoffCountdown > 0) return;
+  const active = controlledPlayer();
+  if (!active || !active.active) return;
+  if (input.shoot) shootPuck(active);
+  else if (input.pass) passPuck(active);
+  if (input.check && checkCooldown <= 0) attemptCheck(active);
+}
+
+function playSfx(kind) {
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    audioContext ??= new Audio();
+    if (audioContext.state === 'suspended') audioContext.resume();
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const presets = { shot: [250, 570, 0.13], pass: [420, 260, 0.10], check: [100, 55, 0.16], goal: [380, 880, 0.45], whistle: [1050, 1320, 0.22] };
+    const [start, end, duration] = presets[kind] ?? presets.pass;
+    oscillator.type = kind === 'check' ? 'sawtooth' : 'square';
+    oscillator.frequency.setValueAtTime(start, now);
+    oscillator.frequency.exponentialRampToValueAtTime(end, now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(kind === 'goal' ? 0.12 : 0.055, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain); gain.connect(audioContext.destination);
+    oscillator.start(now); oscillator.stop(now + duration + 0.02);
+  } catch { /* Sound is an optional enhancement; gameplay must never depend on audio. */ }
+}
+
+function shootPuck(actor) {
+  if (puck.owner !== actor.id) {
+    if (!puck.owner && distance(actor, puck) < 54) { puck.owner = actor.id; }
+    else return;
+  }
+  const direction = normalize(actor.aimX, actor.aimY);
+  const velocity = shotVelocity(direction.x, direction.y, 1.05, 760);
+  releasePuck(actor, velocity, 'shot');
+  playSfx('shot');
+  actor.aiCooldown = 0.55;
+}
+
+function passPuck(actor) {
+  if (puck.owner !== actor.id) {
+    if (!puck.owner && distance(actor, puck) < 48) puck.owner = actor.id;
+    else return;
+  }
+  const direction = normalize(actor.aimX, actor.aimY);
+  const velocity = shotVelocity(direction.x, direction.y, 0.94, 560);
+  releasePuck(actor, velocity, 'pass');
+  playSfx('pass');
+}
+
+function releasePuck(actor, velocity, type) {
+  puck.owner = null;
+  puck.x = actor.x + actor.aimX * 34;
+  puck.y = actor.y + actor.aimY * 28;
+  puck.vx = velocity.x + actor.vx * 0.34;
+  puck.vy = velocity.y + actor.vy * 0.34;
+  puck.lastTouchTeam = actor.team;
+  puck.lastShot = { teamIndex: actor.team, launchX: actor.x, attackDirection: teams[actor.team].direction, crossedRedLine: false, touchedAfterLaunch: false, type };
+  showRulesMessage(type === 'shot' ? 'SHOT ON GOAL' : 'PASS');
+}
+
+function attemptCheck(actor) {
+  checkCooldown = 0.9;
+  const opponents = teams[otherTeam(actor.team)].players.filter((p) => p.active && !p.goalie);
+  const target = opponents.sort((a, b) => distance(actor, a) - distance(actor, b))[0];
+  if (!target || distance(actor, target) > 82) return;
+  const carrying = puck.owner === target.id;
+  const puckNearby = distance(puck, target) < 65;
+  if (carrying || puckNearby) {
+    puck.owner = null;
+    puck.x = target.x;
+    puck.y = target.y;
+    const knock = normalize(target.x - actor.x, target.y - actor.y);
+    puck.vx = knock.x * 320 + actor.vx * 0.25;
+    puck.vy = knock.y * 320 + actor.vy * 0.25;
+    target.vx += knock.x * 120;
+    target.vy += knock.y * 120;
+    puck.lastTouchTeam = actor.team;
+    puck.lastShot = null;
+    showToast('CLEAN CHECK!');
+    playSfx('check');
+  } else {
+    assignPenalty(actor.team, 'TRIPPING');
+  }
+}
+
+function chooseAIBehaviour(p) {
+  if (p.goalie || !p.active) return { x: 0, y: 0 };
+  const team = teams[p.team];
+  const opposition = teams[otherTeam(p.team)];
+  const carrier = ownerPlayer();
+  const teammates = team.players.filter((playerItem) => !playerItem.goalie && playerItem.active);
+  const nearest = teammates.reduce((best, item) => distance(item, puck) < distance(best, puck) ? item : best, teammates[0]);
+  const direction = team.direction;
+  let target = { x: WORLD.centreX, y: WORLD.centreY };
+
+  if (!carrier) {
+    if (p.id === nearest.id) target = { x: puck.x, y: puck.y };
+    else {
+      const slot = ROLE_LAYOUT.find((r) => r.role === p.role);
+      target = { x: puck.x - direction * (p.role === 'LD' || p.role === 'RD' ? 180 : 95), y: GOAL_Y + (slot?.y ?? 0) * 0.72 };
+    }
+  } else if (carrier.team === p.team) {
+    const slot = ROLE_LAYOUT.find((r) => r.role === p.role);
+    if (carrier.id === p.id) target = { x: attackGoalX(p.team) - direction * 300, y: GOAL_Y + p.aimY * 80 };
+    else if (p.role === 'LW' || p.role === 'RW') target = { x: carrier.x + direction * 240, y: GOAL_Y + (slot?.y ?? 0) * 0.85 };
+    else target = { x: carrier.x - direction * 190, y: GOAL_Y + (slot?.y ?? 0) * 0.7 };
+  } else {
+    if (p.id === nearest.id || distance(p, carrier) < 180) target = { x: carrier.x, y: carrier.y };
+    else {
+      const slot = ROLE_LAYOUT.find((r) => r.role === p.role);
+      target = { x: ownGoalX(p.team) + direction * 220, y: GOAL_Y + (slot?.y ?? 0) * 0.8 };
+    }
+  }
+  target.x = clamp(target.x, ICE.left + 80, ICE.right - 80);
+  target.y = clamp(target.y, ICE.top + 80, ICE.bottom - 80);
+  return normalize(target.x - p.x, target.y - p.y);
+}
+
+function updatePlayers(dt, input) {
+  manualSelectTimer = Math.max(0, manualSelectTimer - dt);
+  if (manualSelectTimer <= 0) selectPlayer(false);
+  const selected = controlledPlayer();
+  for (const team of teams) {
+    const keeper = team.players.find((p) => p.goalie);
+    if (keeper?.active) {
+      const homeX = ownGoalX(team.index) + team.direction * 44;
+      const danger = puck.x * team.direction < WORLD.centreX * team.direction + 200;
+      const desiredY = danger ? clamp(puck.y, GOAL_Y - 125, GOAL_Y + 125) : GOAL_Y;
+      keeper.x += (homeX - keeper.x) * Math.min(1, dt * 4.4);
+      keeper.y += (desiredY - keeper.y) * Math.min(1, dt * 3.8);
+      keeper.aimX = -team.direction;
+      keeper.aimY = (puck.y - keeper.y) / Math.max(1, Math.abs(puck.x - keeper.x));
+    }
+  }
+
+  for (const p of allPlayers()) {
+    if (p.goalie || !p.active) continue;
+    const manuallyControlled = p.id === selected.id;
+    const movement = manuallyControlled ? input.move : chooseAIBehaviour(p);
+    if (movement.x || movement.y) { p.aimX = movement.x; p.aimY = movement.y; p.facing = directionIndex(movement.x, movement.y); }
+    const maxSpeed = manuallyControlled ? 425 : 360;
+    const rate = manuallyControlled ? 1080 : 810;
+    const nextVelocity = accelerate({ x: p.vx, y: p.vy }, movement, maxSpeed, rate, 4.3, dt);
+    p.vx = nextVelocity.x;
+    p.vy = nextVelocity.y;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.x = clamp(p.x, ICE.left + 75, ICE.right - 75);
+    p.y = clamp(p.y, ICE.top + 75, ICE.bottom - 75);
+    p.animation += dt * (Math.hypot(p.vx, p.vy) > 12 ? 9 : 2);
+    p.aiCooldown = Math.max(0, p.aiCooldown - dt);
+  }
+  resolvePlayerCollisions();
+  updateAIWithPuck(dt);
+}
+
+function resolvePlayerCollisions() {
+  const players = allPlayers().filter((p) => p.active);
+  for (let i = 0; i < players.length; i += 1) {
+    for (let j = i + 1; j < players.length; j += 1) {
+      const a = players[i]; const b = players[j];
+      if (a.goalie && b.goalie) continue;
+      const dx = b.x - a.x; const dy = b.y - a.y; const length = Math.hypot(dx, dy);
+      const minimum = a.goalie || b.goalie ? 46 : 43;
+      if (length > 0.001 && length < minimum) {
+        const overlap = (minimum - length) * 0.5;
+        const nx = dx / length; const ny = dy / length;
+        if (!a.goalie) { a.x -= nx * overlap; a.y -= ny * overlap; }
+        if (!b.goalie) { b.x += nx * overlap; b.y += ny * overlap; }
+      }
+    }
+  }
+}
+
+function updateAIWithPuck(dt) {
+  const carrier = ownerPlayer();
+  if (!carrier || carrier.team === 0 || carrier.goalie || carrier.aiCooldown > 0) return;
+  const goal = attackGoalX(carrier.team);
+  const distanceToGoal = Math.abs(goal - carrier.x);
+  const direction = teams[carrier.team].direction;
+  if (distanceToGoal < 650) {
+    const aim = normalize(goal - carrier.x, GOAL_Y - carrier.y);
+    carrier.aimX = aim.x; carrier.aimY = aim.y;
+    if (Math.random() < dt * 1.9) { shootPuck(carrier); carrier.aiCooldown = 1.0; }
+  } else {
+    const best = teams[carrier.team].players.filter((p) => !p.goalie && p.active && p.id !== carrier.id)
+      .sort((a, b) => distance(a, carrier) - distance(b, carrier))[0];
+    if (best) {
+      const lead = normalize(best.x + direction * 90 - carrier.x, best.y - carrier.y);
+      carrier.aimX = lead.x; carrier.aimY = lead.y;
+      if (Math.random() < dt * 1.2) { passPuck(carrier); carrier.aiCooldown = 1.2; }
+    }
+  }
+}
+
+function acquirePuck() {
+  if (puck.owner) return;
+  let closest = null; let closestDistance = 999;
+  for (const p of allPlayers()) {
+    if (!p.active || p.goalie) continue;
+    const d = distance(p, puck);
+    const radius = p.goalie ? 39 : 34;
+    if (d < radius && d < closestDistance) { closest = p; closestDistance = d; }
+  }
+  if (closest) {
+    puck.owner = closest.id;
+    puck.lastTouchTeam = closest.team;
+    if (puck.lastShot) puck.lastShot.touchedAfterLaunch = true;
+    puck.vx = closest.vx * 0.35;
+    puck.vy = closest.vy * 0.35;
+    if (closest.team === 0 && !closest.goalie) selectPlayer(false);
+  }
+}
+
+function updatePuck(dt) {
+  const carrier = ownerPlayer();
+  if (carrier) {
+    const forward = normalize(carrier.aimX, carrier.aimY);
+    puck.x = carrier.x + forward.x * 33;
+    puck.y = carrier.y + forward.y * 25;
+    puck.vx = carrier.vx;
+    puck.vy = carrier.vy;
+    puck.lastTouchTeam = carrier.team;
+    return;
+  }
+
+  const oldX = puck.x;
+  puck.x += puck.vx * dt;
+  puck.y += puck.vy * dt;
+  const friction = Math.exp(-0.56 * dt);
+  puck.vx *= friction;
+  puck.vy *= friction;
+  if (puck.lastShot) {
+    if (oldX < WORLD.centreX && puck.x >= WORLD.centreX || oldX > WORLD.centreX && puck.x <= WORLD.centreX) puck.lastShot.crossedRedLine = true;
+  }
+  const yBounce = resolveBoardBounce(puck.y, puck.vy, ICE.top + 27, ICE.bottom - 27, 0.76);
+  puck.y = yBounce.position; puck.vy = yBounce.velocity;
+
+  // The net is an opening in each end board; a shot must pass between the posts.
+  if (puck.x < WORLD.left + 90 || puck.x > WORLD.right - 90) {
+    if (Math.abs(puck.y - GOAL_Y) < GOAL_HALF) {
+      const direction = puck.x > WORLD.centreX ? 1 : -1;
+      if (Math.sign(puck.vx) === direction) {
+        // The goal belongs to the side attacking this end, including on an own-goal deflection.
+        const attacking = teams.find((t) => t.direction === direction)?.index ?? (direction > 0 ? 0 : 1);
+        scoreGoal(attacking);
+        return;
+      }
+    }
+    if (puck.lastShot && (puck.x < WORLD.left + 90 || puck.x > WORLD.right - 90)) {
+      const launch = puck.lastShot;
+      if (isIcingAttempt({ launchX: launch.launchX, puckX: puck.x, attackDirection: launch.attackDirection, crossedRedLine: launch.crossedRedLine, touchedAfterLaunch: launch.touchedAfterLaunch })) {
+        callIcing(launch.teamIndex);
+        return;
+      }
+    }
+    const xBounce = resolveBoardBounce(puck.x, puck.vx, ICE.left + 22, ICE.right - 22, 0.7);
+    puck.x = xBounce.position; puck.vx = xBounce.velocity;
+  }
+
+  const speed = Math.hypot(puck.vx, puck.vy);
+  if (speed > 12) {
+    puck.trail.push({ x: puck.x, y: puck.y, life: 0.28 });
+    if (puck.trail.length > 8) puck.trail.shift();
+  }
+  puck.trail.forEach((item) => { item.life -= dt; });
+  puck.trail = puck.trail.filter((item) => item.life > 0);
+
+  // Goalie pads and the crease turn hard shots into loose pucks.
+  for (const team of teams) {
+    const keeper = team.players[0];
+    if (!keeper?.active) continue;
+    const approaching = Math.sign(puck.vx) === -team.direction;
+    if (approaching && Math.abs(puck.x - keeper.x) < 43 && Math.abs(puck.y - keeper.y) < 118) {
+      const deflect = normalize(puck.x - keeper.x, puck.y - keeper.y + (Math.random() - 0.5) * 0.6);
+      puck.x = keeper.x + deflect.x * 47;
+      puck.y = clamp(keeper.y + deflect.y * 118, ICE.top + 35, ICE.bottom - 35);
+      puck.vx = deflect.x * 300;
+      puck.vy = deflect.y * 300;
+      puck.lastTouchTeam = team.index;
+      if (puck.lastShot) puck.lastShot.touchedAfterLaunch = true;
+    }
+  }
+  acquirePuck();
+}
+
+function updateParticles(dt) {
+  for (const particle of particles) {
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vy += 230 * dt;
+    particle.vx *= Math.exp(-0.65 * dt);
+  }
+  particles = particles.filter((p) => p.life > 0);
+  goalFlash = Math.max(0, goalFlash - dt);
+}
+
+function updateCamera(dt) {
+  const focus = puck.owner ? ownerPlayer() : puck;
+  const targetX = clamp(focus?.x ?? WORLD.centreX, VIEW.width / 2, WORLD.width - VIEW.width / 2);
+  const targetY = clamp(focus?.y ?? WORLD.centreY, VIEW.height / 2, WORLD.height - VIEW.height / 2);
+  const blend = 1 - Math.exp(-dt * 3.8);
+  camera.x += (targetX - camera.x) * blend;
+  camera.y += (targetY - camera.y) * blend;
+}
+
+function update(dt) {
+  const input = readInput();
+  handleActionInput(input);
+  pressed.clear();
+  if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) ui.toast.classList.remove('show'); }
+  if (calloutTimer > 0) { calloutTimer -= dt; if (calloutTimer <= 0) ui.callout.classList.add('fade'); }
+  if (checkCooldown > 0) checkCooldown -= dt;
+  if (state === 'paused' || state === 'complete') { updateParticles(dt); return; }
+  if (state === 'intermission') {
+    intermissionTimer -= dt;
+    updateParticles(dt);
+    if (intermissionTimer <= 0) {
+      ui.periodOverlay.classList.add('hidden');
+      if (gameSeconds <= 0 && period < 3) startNextPeriod();
+      else if (gameSeconds > 0) resumeAfterGoal();
+    }
+    return;
+  }
+
+  const simDt = Math.min(dt, 0.035);
+  matchElapsed += simDt;
+  updatePeriodClock(simDt);
+  if (state !== 'live') return;
+  updatePenaltyClock(simDt);
+  updatePlayers(simDt, input);
+  updatePuck(simDt);
+  updateParticles(simDt);
+  updateCamera(simDt);
+  hudAccumulator += simDt;
+  if (hudAccumulator > 0.12) { syncHud(); hudAccumulator = 0; }
+}
+
+function drawRink(ctx) {
+  const left = WORLD.left; const top = WORLD.top; const width = WORLD.right - WORLD.left; const height = WORLD.bottom - WORLD.top;
+  // Dashed broadcast-style background around the boards.
+  ctx.fillStyle = '#aacfc9'; ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  ctx.fillStyle = '#96bbb7';
+  for (let y = 0; y < WORLD.height; y += 66) for (let x = (y / 66 % 2) * 33; x < WORLD.width; x += 66) ctx.fillRect(x, y, 28, 28);
+  // Board shadow and painted perimeter.
+  roundRect(ctx, left - 20, top - 20, width + 40, height + 40, 88, '#0b2547');
+  roundRect(ctx, left - 9, top - 9, width + 18, height + 18, 80, '#fff3d5');
+  roundRect(ctx, left, top, width, height, 72, '#d8f8f3');
+  ctx.save();
+  roundRectPath(ctx, left + 5, top + 5, width - 10, height - 10, 67);
+  ctx.clip();
+  const gradient = ctx.createLinearGradient(left, top, WORLD.right, WORLD.bottom);
+  gradient.addColorStop(0, '#d7f8f3'); gradient.addColorStop(0.48, '#c8f1ed'); gradient.addColorStop(1, '#d5f8f2');
+  ctx.fillStyle = gradient; ctx.fillRect(left, top, width, height);
+  // Ice grain.
+  ctx.globalAlpha = 0.16;
+  for (let i = 0; i < 440; i += 1) {
+    const x = left + ((i * 157) % Math.floor(width));
+    const y = top + ((i * 239) % Math.floor(height));
+    ctx.fillStyle = i % 3 ? '#fff' : '#70c5c0'; ctx.fillRect(x, y, 2 + i % 3, 2);
+  }
+  ctx.globalAlpha = 1;
+  // Goal lines and blue lines.
+  ctx.fillStyle = 'rgba(238,70,82,.18)'; ctx.fillRect(WORLD.centreX - 4, top, 8, height);
+  ctx.fillStyle = 'rgba(47,92,219,.17)'; ctx.fillRect(840, top, 9, height); ctx.fillRect(1751, top, 9, height);
+  ctx.strokeStyle = '#e94d5a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(WORLD.centreX, top); ctx.lineTo(WORLD.centreX, WORLD.bottom); ctx.stroke();
+  ctx.strokeStyle = '#466ad8'; ctx.lineWidth = 6; [845, 1755].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
+  ctx.strokeStyle = 'rgba(236,79,91,.7)'; ctx.lineWidth = 5; [180, 2420].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
+  // Centre circle and logo.
+  ctx.strokeStyle = 'rgba(56,112,195,.7)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 146, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 12, 0, Math.PI * 2); ctx.fillStyle = '#e94d5a'; ctx.fill();
+  ctx.fillStyle = 'rgba(35,78,141,.12)'; ctx.font = '900 84px Impact, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ARCADE', WORLD.centreX, WORLD.centreY - 12); ctx.font = '900 68px Impact, sans-serif'; ctx.fillText('LEAGUE', WORLD.centreX, WORLD.centreY + 60);
+  // Face-off circles and spots.
+  const faceoffXs = [520, 2080];
+  faceoffXs.forEach((x) => {
+    [390, 910].forEach((y) => {
+      ctx.strokeStyle = 'rgba(49,94,192,.58)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 88, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fillStyle = '#e64e58'; ctx.fill();
+      ctx.strokeStyle = 'rgba(229,74,83,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 35, y); ctx.lineTo(x + 35, y); ctx.stroke();
+    });
+  });
+  [WORLD.centreX, 390, 910].forEach((yOrX, i) => {
+    if (i === 0) return;
+  });
+  // Goal creases.
+  for (const x of [180, 2420]) {
+    const sign = x < WORLD.centreX ? 1 : -1;
+    ctx.fillStyle = 'rgba(77,145,220,.24)'; ctx.beginPath(); ctx.moveTo(x + sign * 8, GOAL_Y - 138); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(55,107,189,.55)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.stroke();
+  }
+  ctx.restore();
+  // Net cages outside the playing surface.
+  drawNet(ctx, WORLD.left + 2, GOAL_Y, -1);
+  drawNet(ctx, WORLD.right - 2, GOAL_Y, 1);
+  // Boards and rink sponsor blocks.
+  ctx.strokeStyle = '#fdf3da'; ctx.lineWidth = 13; roundRectPath(ctx, left - 3, top - 3, width + 6, height + 6, 74); ctx.stroke();
+  ctx.strokeStyle = '#263f66'; ctx.lineWidth = 5; roundRectPath(ctx, left - 17, top - 17, width + 34, height + 34, 83); ctx.stroke();
+  for (let x = left + 250; x < WORLD.right - 200; x += 420) {
+    ctx.fillStyle = 'rgba(21,50,82,.75)'; ctx.fillRect(x, top - 13, 104, 8); ctx.fillRect(x + 18, WORLD.bottom + 5, 95, 7);
+  }
+}
+
+function drawNet(ctx, x, y, facing) {
+  const w = 75; const h = GOAL_HALF * 2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing, 1);
+  ctx.fillStyle = '#e7f0ea'; ctx.fillRect(0, -h / 2, w, h);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 9; ctx.strokeRect(0, -h / 2, w, h);
+  ctx.strokeStyle = 'rgba(45,79,111,.58)'; ctx.lineWidth = 2;
+  for (let xx = 8; xx < w; xx += 13) { ctx.beginPath(); ctx.moveTo(xx, -h / 2); ctx.lineTo(xx, h / 2); ctx.stroke(); }
+  for (let yy = -h / 2 + 10; yy < h / 2; yy += 13) { ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke(); }
+  ctx.fillStyle = '#e94d5a'; ctx.fillRect(0, -h / 2, 12, h);
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, width, height, radius, fill) {
+  roundRectPath(ctx, x, y, width, height, radius); ctx.fillStyle = fill; ctx.fill();
+}
+function roundRectPath(ctx, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + width, y, x + width, y + height, r); ctx.arcTo(x + width, y + height, x, y + height, r); ctx.arcTo(x, y + height, x, y, r); ctx.arcTo(x, y, x + width, y, r); ctx.closePath();
+}
+
+function drawPlayer(ctx, p) {
+  if (!p.active) return;
+  const selected = p.id === selectedPlayerId;
+  const speed = Math.hypot(p.vx, p.vy);
+  const row = p.team === 0 ? (speed > 65 ? 1 : 0) : (speed > 65 ? 3 : 2);
+  const col = p.facing;
+  const cellWidth = 64; const cellHeight = 62.75;
+  ctx.save();
+  // Small ground shadow and selection reticle.
+  ctx.fillStyle = 'rgba(16,50,70,.22)'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y + 18, p.goalie ? 40 : 32, 15, 0, 0, Math.PI * 2); ctx.fill();
+  if (selected) {
+    ctx.strokeStyle = '#fff0a3'; ctx.lineWidth = 5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.ellipse(p.x, p.y + 13, 43, 20, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,216,99,.65)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y + 13, 51, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (spritesReady) {
+    const sx = col * cellWidth;
+    const sy = row * cellHeight;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(spriteSheet, sx, sy, cellWidth, cellHeight, p.x - 43, p.y - 54, 86, 84);
+  } else {
+    const team = teams[p.team]; ctx.fillStyle = team.primary; ctx.beginPath(); ctx.ellipse(p.x, p.y, 23, 31, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = team.secondary; ctx.beginPath(); ctx.arc(p.x, p.y - 5, 15, 0, Math.PI * 2); ctx.fill();
+  }
+  if (p.goalie) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y + 10, 39, Math.PI * 0.08, Math.PI * 0.92); ctx.stroke();
+  }
+  if (selected) {
+    ctx.fillStyle = '#fff4c1'; ctx.font = '900 14px Arial'; ctx.textAlign = 'center'; ctx.fillText('▼', p.x, p.y - 48);
+  }
+  ctx.restore();
+}
+
+function drawPuck(ctx) {
+  for (const trail of puck.trail) {
+    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.35;
+    ctx.fillStyle = `rgba(20,34,49,${alpha})`; ctx.beginPath(); ctx.arc(trail.x, trail.y, 6 + alpha * 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(11,28,42,.28)'; ctx.beginPath(); ctx.ellipse(puck.x + 4, puck.y + 8, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#101a24'; ctx.beginPath(); ctx.ellipse(puck.x, puck.y, PUCK_RADIUS + 2, PUCK_RADIUS * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#a5acb7'; ctx.beginPath(); ctx.ellipse(puck.x - 3, puck.y - 3, 4, 2, -0.2, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawParticles(ctx) {
+  for (const particle of particles) {
+    const alpha = clamp(particle.life / particle.maxLife, 0, 1);
+    ctx.globalAlpha = alpha; ctx.fillStyle = particle.color;
+    ctx.save(); ctx.translate(particle.x, particle.y); ctx.rotate(matchElapsed * 4 + particle.x * 0.01);
+    ctx.fillRect(-particle.size * 0.5, -particle.size * 0.5, particle.size, particle.size * 1.8); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function render() {
+  const ctx = context;
+  if (!ctx) return;
+  ctx.clearRect(0, 0, VIEW.width, VIEW.height);
+  ctx.fillStyle = '#bdddd8'; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  ctx.save();
+  ctx.translate(VIEW.width / 2 - camera.x, VIEW.height / 2 - camera.y);
+  drawRink(ctx);
+  const players = allPlayers().slice().sort((a, b) => a.y - b.y);
+  for (const p of players) drawPlayer(ctx, p);
+  drawPuck(ctx);
+  drawParticles(ctx);
+  ctx.restore();
+  if (goalFlash > 0) {
+    ctx.fillStyle = `rgba(255,239,182,${goalFlash * 0.11})`;
+    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  }
+  if (pixiTexture) pixiTexture.source.update();
+}
+
+function syncHud(force = false) {
+  ui.homeScore.textContent = String(teams[0].score);
+  ui.awayScore.textContent = String(teams[1].score);
+  ui.clock.textContent = formatClock(gameSeconds);
+  ui.period.textContent = `${ordinal(period)} PERIOD`;
+  if (state === 'paused') ui.status.textContent = 'PAUSED';
+  else if (state === 'complete') ui.status.textContent = 'FINAL';
+  else if (state === 'intermission') ui.status.textContent = activeRulesMessage || 'INTERMISSION';
+  else if (faceoffCountdown > 0) ui.status.textContent = 'FACEOFF';
+  else ui.status.textContent = activeRulesMessage || 'LIVE';
+  if (state === 'live' && !['GOAL!', 'ICING', 'PENALTY', 'SHOT ON GOAL', 'PASS'].includes(activeRulesMessage)) ui.status.textContent = 'LIVE';
+  if (state === 'live') ui.bottomStatus.textContent = `PERIOD ${period} · ${teams[0].penaltyTime > 0 ? 'PIONEERS PK' : teams[1].penaltyTime > 0 ? 'PIONEERS PP' : 'PUCK DROP IN PROGRESS'}`;
+}
+
+function togglePause() {
+  if (state === 'complete' || state === 'intermission') return;
+  if (state === 'paused') {
+    state = previousState;
+    ui.pauseOverlay.classList.add('hidden');
+    ui.pause.textContent = 'Ⅱ';
+  } else {
+    previousState = state;
+    state = 'paused';
+    ui.pauseOverlay.classList.remove('hidden');
+    ui.pause.textContent = '▶';
+  }
+  syncHud(true);
+}
+
+function onKeyDown(event) {
+  const key = event.key;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(key)) event.preventDefault();
+  if (key === 'r' || key === 'R') { if (state === 'complete') restartMatch(); }
+  if (key === 'Escape') { pressed.add('Escape'); return; }
+  if (!keys.has(key)) pressed.add(key);
+  keys.add(key);
+}
+function onKeyUp(event) { keys.delete(event.key); }
+
+window.addEventListener('keydown', onKeyDown);
+window.addEventListener('keyup', onKeyUp);
+window.addEventListener('blur', () => keys.clear());
+ui.pause.addEventListener('click', togglePause);
+$('resume-button').addEventListener('click', togglePause);
+
+async function initialisePixi() {
+  try {
+    const PIXI = await Promise.race([
+      import('https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.mjs'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('PixiJS CDN request timed out')), 3200))
+    ]);
+    const offscreen = document.createElement('canvas');
+    offscreen.width = VIEW.width; offscreen.height = VIEW.height;
+    const offscreenContext = offscreen.getContext('2d', { alpha: false });
+    const app = new PIXI.Application();
+    await app.init({ background: '#c9f2ed', antialias: false, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2), resizeTo: $('playfield'), preference: 'webgl', powerPreference: 'high-performance' });
+    app.canvas.setAttribute('aria-label', 'Ice hockey rink and players');
+    app.canvas.id = 'pixi-game-canvas';
+    const texture = PIXI.Texture.from(offscreen);
+    const display = new PIXI.Sprite(texture);
+    display.roundPixels = true;
+    app.stage.addChild(display);
+    const layoutDisplay = () => {
+      const scale = Math.min(app.screen.width / VIEW.width, app.screen.height / VIEW.height);
+      display.width = VIEW.width * scale; display.height = VIEW.height * scale;
+      display.x = (app.screen.width - display.width) / 2; display.y = (app.screen.height - display.height) / 2;
+    };
+    layoutDisplay();
+    app.renderer.on?.('resize', layoutDisplay);
+    window.addEventListener('resize', layoutDisplay);
+    canvas.replaceWith(app.canvas);
+    renderCanvas = offscreen;
+    context = offscreenContext;
+    pixiTexture = texture;
+    pixiApplication = app;
+    pixiDisplay = display;
+    rendererName = 'PixiJS 8';
+    window.__ICE_HOCKEY__.renderer = rendererName;
+    // The offscreen game is scaled as a single pixel-art texture by Pixi's renderer.
+    app.ticker.maxFPS = 60;
+  } catch (error) {
+    rendererName = 'Canvas fallback (Pixi unavailable)';
+    window.__ICE_HOCKEY__.renderer = rendererName;
+    console.info('PixiJS could not be loaded; using the local Canvas2D fallback.', error?.message ?? error);
+  }
+}
+
+function getSnapshot() {
+  return {
+    state, period, clock: Math.ceil(gameSeconds), formattedClock: formatClock(gameSeconds),
+    score: teams.map((team) => team.score),
+    players: teams.map((team) => team.players.filter((p) => p.active).length),
+    selectedPlayer: selectedPlayerId,
+    selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
+    puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
+    camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
+    attackDirections: teams.map((team) => team.direction),
+    penalties: teams.map((team) => Math.ceil(team.penaltyTime)),
+    renderer: rendererName
+  };
+}
+
+window.__ICE_HOCKEY__ = {
+  getSnapshot,
+  pause: togglePause,
+  shoot: () => shootPuck(controlledPlayer()),
+  pass: () => passPuck(controlledPlayer()),
+  cyclePlayer: () => selectPlayer(true),
+  simulateGoal: (teamIndex = 0) => scoreGoal(clamp(teamIndex, 0, 1)),
+  simulatePeriodEnd: () => { gameSeconds = 0; updatePeriodClock(0); },
+  check: () => attemptCheck(controlledPlayer()),
+  setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastShot = null; },
+  setControlledPlayerPuck: () => { const p = controlledPlayer(); puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
+  get canvas() { return renderCanvas; }
+};
+
+async function boot() {
+  setupTeams();
+  resetPuck();
+  syncHud(true);
+  await initialisePixi();
+  function frame(timestamp) {
+    const dt = Math.min(0.05, Math.max(0, (timestamp - lastFrame) / 1000));
+    lastFrame = timestamp;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  flashCallout('LET’S PLAY HOCKEY!', 'The puck is down. You’re up.', 3.5);
+  window.__ICE_HOCKEY__.ready = true;
+}
+
+boot();

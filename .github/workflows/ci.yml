@@ -1,0 +1,29 @@
+name: Game checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run test:e2e
+      - name: Upload screenshots and test traces
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ice-hockey-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

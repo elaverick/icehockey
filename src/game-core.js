@@ -1,0 +1,26 @@
+export const PERIOD_SECONDS = 300;
+export const CLOCK_RATE = 4;
+export const WORLD = Object.freeze({ width: 2600, height: 1300, left: 90, right: 2510, top: 75, bottom: 1225, centreX: 1300, centreY: 650 });
+
+export function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+export function normalize(x, y) { const length = Math.hypot(x, y); return length > 0.0001 ? { x: x / length, y: y / length } : { x: 0, y: 0 }; }
+export function directionIndex(x, y) { if (Math.abs(x) > Math.abs(y)) return x >= 0 ? 1 : 3; return y >= 0 ? 2 : 0; }
+export function formatClock(seconds) { const safe = Math.max(0, Math.ceil(seconds)); return Math.floor(safe / 60) + ':' + String(safe % 60).padStart(2, '0'); }
+export function shotVelocity(aimX, aimY, power = 1, speed = 680) { const d = normalize(aimX, aimY); const v = speed * clamp(power, 0.4, 1.25); return { x: d.x * v, y: d.y * v }; }
+export function isIcingAttempt({ launchX, puckX, attackDirection, crossedRedLine, touchedAfterLaunch }) {
+  if (touchedAfterLaunch || !crossedRedLine) return false;
+  const launchedFromOwnHalf = attackDirection > 0 ? launchX < WORLD.centreX : launchX > WORLD.centreX;
+  const crossedOpposingGoalLine = attackDirection > 0 ? puckX > WORLD.right - 40 : puckX < WORLD.left + 40;
+  return launchedFromOwnHalf && crossedOpposingGoalLine;
+}
+export function resolveBoardBounce(position, velocity, min, max, restitution = 0.72) {
+  if (position < min) return { position: min, velocity: Math.abs(velocity) * restitution };
+  if (position > max) return { position: max, velocity: -Math.abs(velocity) * restitution };
+  return { position, velocity };
+}
+export function accelerate(current, input, maxSpeed, rate, drag, dt) {
+  const direction = normalize(input.x, input.y); let x = current.x + direction.x * rate * dt; let y = current.y + direction.y * rate * dt;
+  if (!direction.x && !direction.y) { const damp = Math.exp(-drag * dt); x *= damp; y *= damp; }
+  const speed = Math.hypot(x, y); if (speed > maxSpeed) { x = x / speed * maxSpeed; y = y / speed * maxSpeed; }
+  return { x, y };
+}

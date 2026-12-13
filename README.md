@@ -1,3 +1,55 @@
 # Ice Hockey — Arcade League
 
-A fast, colourful top-down arcade ice hockey game inspired by the energy and readability of 1990s sports games.
+A fast, colourful top-down arcade ice hockey game inspired by the energy and readability of 1990s sports games. Built as a static HTML5 browser game with PixiJS 8 as its renderer and a Canvas2D fallback.
+
+## Play
+
+No build or installation step is required. Run the included Node static server:
+
+    npm start
+
+Open http://localhost:4173.
+
+PixiJS 8.23.0 is loaded from jsDelivr. The player sprite sheet is generated artwork stored locally in assets/players.png. If the PixiJS CDN is unavailable, the local Canvas2D renderer keeps the game playable.
+
+## Match format
+
+- Portland Pioneers (red and cream) vs Oslo Icebreakers (blue and gold).
+- Six players per team: five skaters and a goalie.
+- Three periods, five displayed minutes each.
+- The clock runs at 4× speed, so each period lasts 75 seconds in real time.
+- Teams switch ends between periods.
+- Goals trigger a short celebration and a centre-ice restart.
+- Icing and two-minute minor penalties are included as light arcade rules.
+- The game opens on the ice with both full teams in position.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Skate | WASD / arrow keys | Left stick / D-pad |
+| Pass | Z | A / Cross |
+| Shoot | X / Space | X / Square / right trigger |
+| Switch player | C / Tab | Y / Triangle |
+| Body check | F | B / Circle |
+| Pause | Esc | Start |
+| Restart after final horn | R | — |
+
+The current build is single-player against the computer. Player-two controls are deliberately not wired up yet; the input layer is kept separate so local multiplayer can be added later.
+
+## Gameplay notes
+
+- Player selection follows the puck automatically and can be manually overridden.
+- Passing and shooting use the player's current skating/aim direction.
+- Skating, puck handling and checks are tuned for responsive arcade play.
+- The camera tracks the puck with smooth following and rink-edge clamping.
+- A check away from the puck can result in a two-minute minor; the offending skater sits out while their team is shorthanded.
+- A long, untouched dump from the defensive half that crosses the centre red line and the opposing goal line is called icing.
+
+## Development and tests
+
+    npm test
+    npm run test:e2e
+    npm run test:all
+
+The Node test suite covers deterministic gameplay rules. Playwright runs browser-level checks for the opening teams, movement, passing, shooting, scoring, pause/resume and period changes. The opening-game screenshot and failure traces are saved under test-results/. GitHub Actions runs both suites on pushes and pull requests to main.
