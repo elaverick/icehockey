@@ -106,18 +106,67 @@ test('skaters can move into the end-zone behind the goal line', async ({ page })
   expect(game.selectedPosition.y).toBeGreaterThan(650);
 });
 
-test('directional pass preview appears while carrying the puck and clears on release', async ({ page }) => {
+test('aim guidance is hidden until held; passing stays white and snaps green to a teammate', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
-  const preview = await page.evaluate(() => {
+  await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerPosition(1000, 840);
+    game.setPlayerPosition('0-3', 1000, 500);
+    game.setPlayerPosition('0-4', 1000, 1180);
+    game.setPlayerPosition('0-5', 500, 840);
+    game.setPlayerPosition('0-6', 1800, 840);
     game.setControlledPlayerPuck();
-    return game.getSnapshot();
   });
-  expect(preview.passPreview).not.toBeNull();
-  expect(preview.passPreview.x).toBeGreaterThan(preview.selectedPosition.x);
-  await page.evaluate(() => window.__ICE_HOCKEY__.pass());
-  expect((await snapshot(page)).passPreview).toBe(null);
+  expect((await snapshot(page)).aimPreview).toBe(null);
+
+  await page.keyboard.down('z');
+  await page.waitForTimeout(100);
+  const whiteAim = (await snapshot(page)).aimPreview;
+  expect(whiteAim).not.toBeNull();
+  expect(whiteAim.mode).toBe('pass');
+  expect(whiteAim.receiver).toBe(null);
+  expect(whiteAim.colour).toBe('#ffffff');
+
+  await page.evaluate(() => window.__ICE_HOCKEY__.setPlayerPosition('0-3', 1240, 840));
+  await page.waitForTimeout(60);
+  const snappedAim = (await snapshot(page)).aimPreview;
+  expect(snappedAim.receiver).toBe('0-3');
+  expect(snappedAim.colour).toBe('#20c86b');
+
+  await page.keyboard.up('z');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.owner === null);
+  expect((await snapshot(page)).aimPreview).toBe(null);
+});
+
+test('the shared action control aims while held, shoots with possession and checks without it', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
+  await page.keyboard.down('x');
+  await page.waitForTimeout(100);
+  expect((await snapshot(page)).aimPreview?.mode).toBe('shoot');
+  await page.keyboard.up('x');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.owner === null);
+  expect(Math.hypot((await snapshot(page)).puck.vx, (await snapshot(page)).puck.vy)).toBeGreaterThan(300);
+  expect((await snapshot(page)).aimPreview).toBe(null);
+
+  // The old dedicated F check key is intentionally inert. X now checks
+  // contextually when the selected player has no puck.
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setPlayerPosition('0-2', 1000, 840);
+    game.setPlayerPosition('1-2', 1048, 840);
+    game.setPuck(1048, 840, 0, 0);
+  });
+  await page.keyboard.press('f');
+  expect((await snapshot(page)).puck.lastTouchTeam).not.toBe(0);
+  await page.keyboard.down('x');
+  await page.waitForTimeout(100);
+  expect((await snapshot(page)).aimPreview).toBe(null);
+  await page.keyboard.up('x');
+  await page.waitForTimeout(100);
+  expect((await snapshot(page)).puck.lastTouchTeam).toBe(0);
 });
 
 test('puck renders as a visible multi-row pixel sprite', async ({ page }, testInfo) => {
@@ -127,11 +176,11 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }, testIn
   const visual = (await snapshot(page)).puckSprite;
   expect(visual.sourceWidth).toBe(26);
   expect(visual.sourceHeight).toBe(25);
-  expect(visual.renderWidth).toBe(26);
-  expect(visual.renderHeight).toBe(25);
+  expect(visual.renderWidth).toBe(18);
+  expect(visual.renderHeight).toBe(17);
   expect(visual.renderWidth).toBe(visual.sourceWidth);
   expect(visual.renderHeight).toBe(visual.sourceHeight);
-  expect(visual.renderWidth / visual.renderHeight).toBeCloseTo(26 / 25, 2);
+  expect(visual.renderWidth / visual.renderHeight).toBeCloseTo(18 / 17, 2);
   // Freeze the game, put the puck in unobstructed ice, and capture it after
   // the opening callout has faded so the screenshot is useful for visual QA.
   await page.evaluate(() => {
@@ -171,4 +220,19 @@ test('generated ice, crowd and sideboard layers load and render at the rink edge
   });
   await page.waitForTimeout(3800);
   await page.screenshot({ path: testInfo.outputPath('pixel-arena-crowd-sideboards.png'), fullPage: true });
+});
+
+test('an own skater who receives the puck immediately becomes controlled', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerPosition(1000, 840);
+    game.setPlayerPosition('0-3', 1800, 900);
+    game.setPuck(1800, 900, 0, 0);
+  });
+  await page.waitForFunction(() => {
+    const game = window.__ICE_HOCKEY__.getSnapshot();
+    return game.puck.owner === '0-3' && game.selectedPlayer === '0-3';
+  });
 });

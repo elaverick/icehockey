@@ -37,10 +37,9 @@ Files are stored in `assets/arena/`:
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Skate | WASD / arrow keys | Left stick / D-pad |
-| Pass | Z | A / Cross |
-| Shoot | X / Space | X / Square / right trigger |
+| Pass | Hold Z to aim, release to pass | Hold A / Cross to aim, release to pass |
+| Shoot / check | Hold X / Space to aim; release shoots with the puck or checks without it | Hold X / Square or right trigger; release shoots with the puck or checks without it |
 | Switch player | C / Tab | Y / Triangle |
-| Body check | F | B / Circle |
 | Pause | Esc | Start |
 | Restart after final horn | R | — |
 
@@ -50,6 +49,9 @@ The current build is single-player against the computer. Player-two controls are
 
 - Player selection follows the puck automatically and can be manually overridden.
 - Passing and shooting use the player's current skating/aim direction.
+- Aim guidance appears only while the pass or action control is held; a green target marks a pass that has snapped to a teammate.
+- The shared action control shoots when the controlled skater has possession and attempts a body check otherwise.
+- A teammate receiving a loose puck immediately becomes the controlled skater.
 - Skating, puck handling and checks are tuned for responsive arcade play.
 - The camera tracks the puck with smooth following and rink-edge clamping.
 - Nets sit on the goal lines, with a playable end-zone between each net and the end boards; skaters can move behind the goals.

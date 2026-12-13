@@ -8,8 +8,8 @@ const VIEW = { width: 1280, height: 720 };
 const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORLD.bottom, centreX: WORLD.centreX, centreY: WORLD.centreY };
 const GOAL_Y = WORLD.centreY;
 const GOAL_HALF = GOAL_HALF_WIDTH;
-const PUCK_DRAW_WIDTH = 26;
-const PUCK_DRAW_HEIGHT = 25;
+const PUCK_DRAW_WIDTH = 18;
+const PUCK_DRAW_HEIGHT = 17;
 const CROWD_HEIGHT = 120;
 const GLASS_HEIGHT = 60;
 const BOARD_HEIGHT = 80;
@@ -68,6 +68,9 @@ arenaArt.boards.addEventListener('load', () => { arenaArt.boardsReady = true; })
 const keys = new Set();
 const pressed = new Set();
 const gamepads = new Map();
+let previousPassHeld = false;
+let previousActionHeld = false;
+let currentInput = { passHeld: false, actionHeld: false };
 let lastGamepadButtons = [];
 let lastFrame = performance.now();
 let hudAccumulator = 0;
@@ -322,9 +325,8 @@ function readInput() {
   const x = (keys.has('ArrowRight') || keys.has('d') || keys.has('D') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') || keys.has('A') ? 1 : 0);
   const y = (keys.has('ArrowDown') || keys.has('s') || keys.has('S') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') || keys.has('W') ? 1 : 0);
   let move = normalize(x, y);
-  let pass = pressed.has('z') || pressed.has('Z');
-  let shoot = pressed.has('x') || pressed.has('X') || pressed.has(' ');
-  let check = pressed.has('f') || pressed.has('F');
+  let gamepadPassHeld = false;
+  let gamepadActionHeld = false;
   let switchPlayer = pressed.has('c') || pressed.has('C') || pressed.has('Tab');
   let pause = pressed.has('Escape');
   const gamepad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
@@ -333,15 +335,26 @@ function readInput() {
     const gx = Math.abs(axes[0] ?? 0) > 0.18 ? axes[0] : ((gamepad.buttons?.[15]?.pressed ? 1 : 0) - (gamepad.buttons?.[14]?.pressed ? 1 : 0));
     const gy = Math.abs(axes[1] ?? 0) > 0.18 ? axes[1] : ((gamepad.buttons?.[13]?.pressed ? 1 : 0) - (gamepad.buttons?.[12]?.pressed ? 1 : 0));
     if (Math.hypot(gx, gy) > 0.18) move = normalize(gx, gy);
-    const buttonPressed = (index) => Boolean(gamepad.buttons?.[index]?.pressed && !lastGamepadButtons[index]);
-    pass ||= buttonPressed(0);
-    shoot ||= buttonPressed(2) || buttonPressed(7);
-    check ||= buttonPressed(1);
+    const buttonStates = (gamepad.buttons ?? []).map((button) => Boolean(button.pressed));
+    const buttonPressed = (index) => Boolean(buttonStates[index] && !lastGamepadButtons[index]);
+    // A / Cross holds a pass preview. X / Square or the right trigger is the
+    // contextual action: shoot with possession, check without it.
+    gamepadPassHeld = Boolean(buttonStates[0]);
+    gamepadActionHeld = Boolean(buttonStates[2] || buttonStates[7]);
     switchPlayer ||= buttonPressed(3);
     pause ||= buttonPressed(9);
-    lastGamepadButtons = (gamepad.buttons ?? []).map((button) => Boolean(button.pressed));
+    lastGamepadButtons = buttonStates;
+  } else {
+    lastGamepadButtons = [];
   }
-  return { move, pass, shoot, check, switchPlayer, pause };
+
+  const passHeld = keys.has('z') || keys.has('Z') || gamepadPassHeld;
+  const actionHeld = keys.has('x') || keys.has('X') || keys.has(' ') || gamepadActionHeld;
+  const passReleased = previousPassHeld && !passHeld;
+  const actionReleased = previousActionHeld && !actionHeld;
+  previousPassHeld = passHeld;
+  previousActionHeld = actionHeld;
+  return { move, passHeld, actionHeld, passReleased, actionReleased, switchPlayer, pause };
 }
 
 function handleActionInput(input) {
@@ -350,9 +363,13 @@ function handleActionInput(input) {
   if (state !== 'live' || faceoffCountdown > 0) return;
   const active = controlledPlayer();
   if (!active || !active.active) return;
-  if (input.shoot) shootPuck(active);
-  else if (input.pass) passPuck(active);
-  if (input.check && checkCooldown <= 0) attemptCheck(active);
+
+  // Actions happen on release, after the held key has shown the aim direction.
+  if (input.passReleased && puck.owner === active.id) passPuck(active);
+  if (input.actionReleased) {
+    if (puck.owner === active.id) shootPuck(active);
+    else if (checkCooldown <= 0) attemptCheck(active);
+  }
 }
 
 function playSfx(kind) {
@@ -378,10 +395,7 @@ function playSfx(kind) {
 }
 
 function shootPuck(actor) {
-  if (puck.owner !== actor.id) {
-    if (!puck.owner && distance(actor, puck) < 54) { puck.owner = actor.id; }
-    else return;
-  }
+  if (puck.owner !== actor.id) return;
   const direction = normalize(actor.aimX, actor.aimY);
   const velocity = shotVelocity(direction.x, direction.y, 1.05, 760);
   releasePuck(actor, velocity, 'shot');
@@ -390,10 +404,7 @@ function shootPuck(actor) {
 }
 
 function passPuck(actor) {
-  if (puck.owner !== actor.id) {
-    if (!puck.owner && distance(actor, puck) < 48) puck.owner = actor.id;
-    else return;
-  }
+  if (puck.owner !== actor.id) return;
   const direction = normalize(actor.aimX, actor.aimY);
   const velocity = shotVelocity(direction.x, direction.y, 0.94, 560);
   releasePuck(actor, velocity, 'pass');
@@ -567,7 +578,7 @@ function acquirePuck() {
     if (puck.lastShot) puck.lastShot.touchedAfterLaunch = true;
     puck.vx = closest.vx * 0.35;
     puck.vy = closest.vy * 0.35;
-    if (closest.team === 0 && !closest.goalie && manualSelectTimer <= 0) selectPlayer(false);
+    if (closest.team === 0 && !closest.goalie) selectedPlayerId = closest.id;
   }
 }
 
@@ -672,6 +683,7 @@ function updateCamera(dt) {
 
 function update(dt) {
   const input = readInput();
+  currentInput = input;
   handleActionInput(input);
   pressed.clear();
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) ui.toast.classList.remove('show'); }
@@ -949,58 +961,89 @@ function drawPixelRing(ctx, x, y, color, radius = 18, pixel = 3) {
   }
 }
 
-function getPassPreview() {
+function getAimPreview() {
   const carrier = ownerPlayer();
   const selected = controlledPlayer();
-  if (state !== 'live' || !carrier || carrier.id !== selected.id || carrier.team !== 0) return null;
+  if (state !== 'live' || faceoffCountdown > 0 || !carrier || !selected ||
+      carrier.id !== selected.id || carrier.team !== 0) return null;
+
+  const mode = currentInput.passHeld ? 'pass' : currentInput.actionHeld ? 'shoot' : null;
+  if (!mode) return null;
+
   const direction = normalize(carrier.aimX, carrier.aimY);
   if (Math.hypot(direction.x, direction.y) < 0.1) return null;
 
-  // Prefer a teammate who is actually in the directional passing lane.
-  const candidates = teams[carrier.team].players
-    .filter((p) => p.active && !p.goalie && p.id !== carrier.id)
-    .map((p) => {
-      const dx = p.x - carrier.x; const dy = p.y - carrier.y;
-      const along = dx * direction.x + dy * direction.y;
-      const across = Math.abs(dx * direction.y - dy * direction.x);
-      return { player: p, along, across };
-    })
-    .filter((item) => item.along > 90 && item.along < 520 && item.across < 58)
-    .sort((a, b) => a.along - b.along);
+  // Passing snaps only when a teammate is clearly in the projected lane.
+  if (mode === 'pass') {
+    const candidates = teams[carrier.team].players
+      .filter((p) => p.active && !p.goalie && p.id !== carrier.id)
+      .map((p) => {
+        const dx = p.x - carrier.x;
+        const dy = p.y - carrier.y;
+        const along = dx * direction.x + dy * direction.y;
+        const across = Math.abs(dx * direction.y - dy * direction.x);
+        return { player: p, along, across };
+      })
+      .filter((item) => item.along > 90 && item.along < 520 && item.across < 58)
+      .sort((a, b) => a.along - b.along);
 
-  if (candidates.length) {
-    const target = candidates[0].player;
-    return { x: target.x, y: target.y, startX: puck.x, startY: puck.y, receiver: target.id };
+    if (candidates.length) {
+      const target = candidates[0].player;
+      return {
+        x: target.x, y: target.y, startX: puck.x, startY: puck.y,
+        receiver: target.id, mode, colour: '#20c86b'
+      };
+    }
   }
-  const distance = 390;
+
+  const distance = mode === 'shoot' ? 480 : 390;
   return {
     x: clamp(carrier.x + direction.x * distance, ICE.left + 35, ICE.right - 35),
     y: clamp(carrier.y + direction.y * distance, ICE.top + 35, ICE.bottom - 35),
-    startX: puck.x, startY: puck.y, receiver: null
+    startX: puck.x, startY: puck.y, receiver: null, mode, colour: '#ffffff'
   };
 }
 
-function drawPassPreview(ctx) {
-  const preview = getPassPreview();
+function drawAimPreview(ctx) {
+  const preview = getAimPreview();
   if (!preview) return;
   const dx = preview.x - preview.startX;
   const dy = preview.y - preview.startY;
   const length = Math.hypot(dx, dy);
   if (length < 10) return;
-  const ux = dx / length; const uy = dy / length;
 
-  ctx.fillStyle = '#ffe16a';
+  const ux = dx / length;
+  const uy = dy / length;
+  const colour = preview.colour;
+
+  // Dark pixel edging keeps a white aim visible over the pale ice.
   for (let distance = 14; distance < length - 12; distance += 18) {
     const x = Math.round(preview.startX + ux * distance);
     const y = Math.round(preview.startY + uy * distance);
-    ctx.fillRect(x - 2, y - 2, 5, 5);
+    ctx.fillStyle = '#17375d';
+    ctx.fillRect(x - 4, y - 4, 8, 8);
+    ctx.fillStyle = colour;
+    ctx.fillRect(x - 2, y - 2, 4, 4);
   }
-  const normalX = -uy; const normalY = ux;
-  const tipX = preview.x; const tipY = preview.y;
-  ctx.fillRect(Math.round(tipX - ux * 8) - 3, Math.round(tipY - uy * 8) - 3, 6, 6);
-  ctx.fillRect(Math.round(tipX - ux * 13 + normalX * 6) - 2, Math.round(tipY - uy * 13 + normalY * 6) - 2, 5, 5);
-  ctx.fillRect(Math.round(tipX - ux * 13 - normalX * 6) - 2, Math.round(tipY - uy * 13 - normalY * 6) - 2, 5, 5);
-  drawPixelRing(ctx, tipX, tipY, '#ffe16a', 19, 3);
+
+  const normalX = -uy;
+  const normalY = ux;
+  const tipX = preview.x;
+  const tipY = preview.y;
+  const arrowPixels = [
+    [tipX - ux * 8, tipY - uy * 8],
+    [tipX - ux * 13 + normalX * 6, tipY - uy * 13 + normalY * 6],
+    [tipX - ux * 13 - normalX * 6, tipY - uy * 13 - normalY * 6]
+  ];
+  ctx.fillStyle = '#17375d';
+  for (const [x, y] of arrowPixels) ctx.fillRect(Math.round(x) - 4, Math.round(y) - 4, 8, 8);
+  ctx.fillStyle = colour;
+  for (const [x, y] of arrowPixels) ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
+
+  // A navy outer ring makes white legible; a green inner ring marks a snapped
+  // teammate without confusing it with the blue rink paint.
+  drawPixelRing(ctx, tipX, tipY, '#17375d', 22, 3);
+  drawPixelRing(ctx, tipX, tipY, colour, 17, 3);
 }
 
 function drawPlayer(ctx, p) {
@@ -1047,15 +1090,15 @@ function drawPuck(ctx) {
   } else {
     // A deliberately chunky fallback while the PNG is still loading.
     ctx.fillStyle = '#08080d';
-    ctx.fillRect(Math.round(puck.x) - 11, Math.round(puck.y) - 8, 22, 13);
-    ctx.fillRect(Math.round(puck.x) - 8, Math.round(puck.y) - 10, 16, 2);
+    ctx.fillRect(Math.round(puck.x) - 8, Math.round(puck.y) - 6, 16, 10);
+    ctx.fillRect(Math.round(puck.x) - 6, Math.round(puck.y) - 7, 12, 2);
     ctx.fillStyle = '#494956';
-    ctx.fillRect(Math.round(puck.x) - 9, Math.round(puck.y) - 7, 18, 9);
+    ctx.fillRect(Math.round(puck.x) - 7, Math.round(puck.y) - 5, 14, 7);
     ctx.fillStyle = '#30303d';
-    ctx.fillRect(Math.round(puck.x) - 8, Math.round(puck.y) + 2, 16, 5);
+    ctx.fillRect(Math.round(puck.x) - 6, Math.round(puck.y) + 2, 12, 3);
     ctx.fillStyle = '#9293a3';
-    ctx.fillRect(Math.round(puck.x) - 9, Math.round(puck.y) + 1, 2, 5);
-    ctx.fillRect(Math.round(puck.x) - 5, Math.round(puck.y) - 6, 4, 2);
+    ctx.fillRect(Math.round(puck.x) - 7, Math.round(puck.y) + 1, 2, 4);
+    ctx.fillRect(Math.round(puck.x) - 4, Math.round(puck.y) - 4, 3, 2);
   }
 }
 
@@ -1077,10 +1120,10 @@ function render() {
   ctx.save();
   ctx.translate(VIEW.width / 2 - camera.x, VIEW.height / 2 - camera.y);
   drawRink(ctx);
-  drawPassPreview(ctx);
+  drawAimPreview(ctx);
+  drawPuck(ctx);
   const players = allPlayers().slice().sort((a, b) => a.y - b.y);
   for (const p of players) drawPlayer(ctx, p);
-  drawPuck(ctx);
   drawParticles(ctx);
   ctx.restore();
   if (goalFlash > 0) {
@@ -1131,7 +1174,12 @@ function onKeyUp(event) { keys.delete(event.key); }
 
 window.addEventListener('keydown', onKeyDown);
 window.addEventListener('keyup', onKeyUp);
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => {
+  keys.clear();
+  previousPassHeld = false;
+  previousActionHeld = false;
+  currentInput = { passHeld: false, actionHeld: false };
+});
 ui.pause.addEventListener('click', togglePause);
 $('resume-button').addEventListener('click', togglePause);
 
@@ -1187,11 +1235,11 @@ function getSnapshot() {
     players: teams.map((team) => team.players.filter((p) => p.active).length),
     selectedPlayer: selectedPlayerId,
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
-    puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
+    puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam },
     puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
     arenaArt: { iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady, worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
-    passPreview: (() => { const preview = getPassPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver } : null; })(),
+    aimPreview: (() => { const preview = getAimPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver, mode: preview.mode, colour: preview.colour } : null; })(),
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
     attackDirections: teams.map((team) => team.direction),
     penalties: teams.map((team) => Math.ceil(team.penaltyTime)),
@@ -1209,8 +1257,9 @@ window.__ICE_HOCKEY__ = {
   simulatePeriodEnd: () => { faceoffCountdown = 0; gameSeconds = 0; updatePeriodClock(0); },
   check: () => attemptCheck(controlledPlayer()),
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastShot = null; },
-  setControlledPlayerPuck: () => { const p = controlledPlayer(); puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
+  setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
   setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
+  setPlayerPosition: (id, x, y) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; } },
   setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }
 };
