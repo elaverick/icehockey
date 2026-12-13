@@ -10,7 +10,7 @@ No build or installation step is required. Run the included Node static server:
 
 Open http://localhost:4173.
 
-PixiJS 8.23.0 is loaded from jsDelivr. The player sprite sheet is generated artwork stored locally in assets/players.png. If the PixiJS CDN is unavailable, the local Canvas2D renderer keeps the game playable.
+PixiJS 8.23.0 is loaded from jsDelivr. The player sprite sheet and puck are pixel-art assets stored locally in assets/players.png and assets/puck.png. If the PixiJS CDN is unavailable, the local Canvas2D renderer keeps the game playable.
 
 ## Match format
 
@@ -43,6 +43,9 @@ The current build is single-player against the computer. Player-two controls are
 - Passing and shooting use the player's current skating/aim direction.
 - Skating, puck handling and checks are tuned for responsive arcade play.
 - The camera tracks the puck with smooth following and rink-edge clamping.
+- Nets sit on the goal lines, with a playable end-zone between each net and the end boards; skaters can move behind the goals.
+- Goals are awarded only when the puck crosses the goal line between the posts.
+- The puck uses a dedicated pixel-art sprite and square-pixel trail to match the players.
 - A check away from the puck can result in a two-minute minor; the offending skater sits out while their team is shorthanded.
 - A long, untouched dump from the defensive half that crosses the centre red line and the opposing goal line is called icing.
 
