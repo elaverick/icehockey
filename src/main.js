@@ -1048,6 +1048,18 @@ function drawAimPreview(ctx) {
   drawPixelRing(ctx, tipX, tipY, colour, 17, 3);
 }
 
+function drawPassReceiverHighlight(ctx) {
+  const preview = getAimPreview();
+  if (!preview || preview.mode !== 'pass' || !preview.receiver) return;
+  const receiver = findPlayer(preview.receiver);
+  if (!receiver || !receiver.active) return;
+
+  // The endpoint colour tells the player a pass has snapped; this larger
+  // ring makes the receiving skater unmistakable against the busy ice.
+  drawPixelRing(ctx, receiver.x, receiver.y + 17, '#17375d', 37, 4);
+  drawPixelRing(ctx, receiver.x, receiver.y + 17, '#20c86b', 32, 3);
+}
+
 function drawPlayer(ctx, p) {
   if (!p.active) return;
   const selected = p.id === selectedPlayerId;
@@ -1126,6 +1138,7 @@ function render() {
   drawPuck(ctx);
   const players = allPlayers().slice().sort((a, b) => a.y - b.y);
   for (const p of players) drawPlayer(ctx, p);
+  drawPassReceiverHighlight(ctx);
   drawParticles(ctx);
   ctx.restore();
   if (goalFlash > 0) {

@@ -145,6 +145,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   const snappedAim = (await snapshot(page)).aimPreview;
   expect(snappedAim.receiver).toBe(receiverId);
   expect(snappedAim.colour).toBe('#20c86b');
+  // The renderer draws a second, larger green ring around the receiving player.
   await page.screenshot({ path: testInfo.outputPath('pixel-pass-aim-green-snap.png'), fullPage: true });
 
   await page.keyboard.up('z');
