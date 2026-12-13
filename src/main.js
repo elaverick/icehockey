@@ -768,6 +768,76 @@ function roundRectPath(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + width, y, x + width, y + height, r); ctx.arcTo(x + width, y + height, x, y + height, r); ctx.arcTo(x, y + height, x, y, r); ctx.arcTo(x, y, x + width, y, r); ctx.closePath();
 }
 
+function drawPixelRing(ctx, x, y, color, radius = 18, pixel = 3) {
+  // One stepped reticle made from square pixels, matching the player sprites.
+  const points = new Set();
+  for (let i = 0; i < 24; i += 1) {
+    const angle = (i / 24) * Math.PI * 2;
+    const px = Math.round((x + Math.cos(angle) * radius) / pixel) * pixel;
+    const py = Math.round((y + Math.sin(angle) * radius * 0.62) / pixel) * pixel;
+    points.add(`${px},${py}`);
+  }
+  ctx.fillStyle = color;
+  for (const point of points) {
+    const [px, py] = point.split(',').map(Number);
+    ctx.fillRect(px - pixel / 2, py - pixel / 2, pixel, pixel);
+  }
+}
+
+function getPassPreview() {
+  const carrier = ownerPlayer();
+  const selected = controlledPlayer();
+  if (state !== 'live' || !carrier || carrier.id !== selected.id || carrier.team !== 0) return null;
+  const direction = normalize(carrier.aimX, carrier.aimY);
+  if (Math.hypot(direction.x, direction.y) < 0.1) return null;
+
+  // Prefer a teammate who is actually in the directional passing lane.
+  const candidates = teams[carrier.team].players
+    .filter((p) => p.active && !p.goalie && p.id !== carrier.id)
+    .map((p) => {
+      const dx = p.x - carrier.x; const dy = p.y - carrier.y;
+      const along = dx * direction.x + dy * direction.y;
+      const across = Math.abs(dx * direction.y - dy * direction.x);
+      return { player: p, along, across };
+    })
+    .filter((item) => item.along > 90 && item.along < 520 && item.across < 58)
+    .sort((a, b) => a.along - b.along);
+
+  if (candidates.length) {
+    const target = candidates[0].player;
+    return { x: target.x, y: target.y, startX: puck.x, startY: puck.y, receiver: target.id };
+  }
+  const distance = 390;
+  return {
+    x: clamp(carrier.x + direction.x * distance, ICE.left + 35, ICE.right - 35),
+    y: clamp(carrier.y + direction.y * distance, ICE.top + 35, ICE.bottom - 35),
+    startX: puck.x, startY: puck.y, receiver: null
+  };
+}
+
+function drawPassPreview(ctx) {
+  const preview = getPassPreview();
+  if (!preview) return;
+  const dx = preview.x - preview.startX;
+  const dy = preview.y - preview.startY;
+  const length = Math.hypot(dx, dy);
+  if (length < 10) return;
+  const ux = dx / length; const uy = dy / length;
+
+  ctx.fillStyle = '#ffe16a';
+  for (let distance = 14; distance < length - 12; distance += 18) {
+    const x = Math.round(preview.startX + ux * distance);
+    const y = Math.round(preview.startY + uy * distance);
+    ctx.fillRect(x - 2, y - 2, 5, 5);
+  }
+  const normalX = -uy; const normalY = ux;
+  const tipX = preview.x; const tipY = preview.y;
+  ctx.fillRect(Math.round(tipX - ux * 8) - 3, Math.round(tipY - uy * 8) - 3, 6, 6);
+  ctx.fillRect(Math.round(tipX - ux * 13 + normalX * 6) - 2, Math.round(tipY - uy * 13 + normalY * 6) - 2, 5, 5);
+  ctx.fillRect(Math.round(tipX - ux * 13 - normalX * 6) - 2, Math.round(tipY - uy * 13 - normalY * 6) - 2, 5, 5);
+  drawPixelRing(ctx, tipX, tipY, '#ffe16a', 19, 3);
+}
+
 function drawPlayer(ctx, p) {
   if (!p.active) return;
   const selected = p.id === selectedPlayerId;
@@ -778,10 +848,7 @@ function drawPlayer(ctx, p) {
   ctx.save();
   // Small ground shadow and selection reticle.
   ctx.fillStyle = 'rgba(16,50,70,.22)'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y + 18, p.goalie ? 40 : 32, 15, 0, 0, Math.PI * 2); ctx.fill();
-  if (selected) {
-    ctx.strokeStyle = '#fff0a3'; ctx.lineWidth = 5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.ellipse(p.x, p.y + 13, 43, 20, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(255,216,99,.65)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y + 13, 51, 0, Math.PI * 2); ctx.stroke();
-  }
+  if (selected) drawPixelRing(ctx, p.x, p.y + 18, '#ffdf64', 22, 4);
   if (spritesReady) {
     const sx = col * cellWidth;
     const sy = row * cellHeight;
@@ -801,22 +868,22 @@ function drawPlayer(ctx, p) {
 }
 
 function drawPuck(ctx) {
-  // Pixel-square speed trail and a generated, nearest-neighbour puck sprite.
+  // Small flattened disk; the generated sprite keeps its natural 1.73:1 shape.
   for (const trail of puck.trail) {
-    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.5;
+    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.42;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = '#263448';
-    ctx.fillRect(Math.round(trail.x) - 4, Math.round(trail.y) - 3, 8, 6);
+    ctx.fillRect(Math.round(trail.x) - 2, Math.round(trail.y) - 1, 4, 2);
   }
   ctx.globalAlpha = 1;
   if (puckSpriteReady) {
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(puckSprite, Math.round(puck.x - 18), Math.round(puck.y - 13), 36, 27);
+    ctx.drawImage(puckSprite, Math.round(puck.x - 12), Math.round(puck.y - 7), 24, 14);
   } else {
     ctx.fillStyle = '#101a24';
-    ctx.fillRect(Math.round(puck.x) - 7, Math.round(puck.y) - 4, 14, 8);
+    ctx.fillRect(Math.round(puck.x) - 6, Math.round(puck.y) - 3, 12, 6);
     ctx.fillStyle = '#a5acb7';
-    ctx.fillRect(Math.round(puck.x) - 4, Math.round(puck.y) - 3, 5, 2);
+    ctx.fillRect(Math.round(puck.x) - 3, Math.round(puck.y) - 2, 4, 1);
   }
 }
 
@@ -838,6 +905,7 @@ function render() {
   ctx.save();
   ctx.translate(VIEW.width / 2 - camera.x, VIEW.height / 2 - camera.y);
   drawRink(ctx);
+  drawPassPreview(ctx);
   const players = allPlayers().slice().sort((a, b) => a.y - b.y);
   for (const p of players) drawPlayer(ctx, p);
   drawPuck(ctx);
@@ -946,6 +1014,7 @@ function getSnapshot() {
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
+    passPreview: (() => { const preview = getPassPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver } : null; })(),
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
     attackDirections: teams.map((team) => team.direction),
     penalties: teams.map((team) => Math.ceil(team.penaltyTime)),
