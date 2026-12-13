@@ -333,21 +333,30 @@ function availablePlayersByPuckDistance() {
 function selectPlayer(manual = false) {
   const available = availablePlayersByPuckDistance();
   if (!available.length) return;
+
   if (manual) {
+    // Enter is context-sensitive: with possession it is a pass; without
+    // possession it cycles through the live nearest-to-puck player ranking.
     const currentIndex = available.findIndex((p) => p.id === selectedPlayerId);
     const target = !manualSelectionCycleActive || currentIndex < 0
       ? available[0]
       : available[(currentIndex + 1) % available.length];
+
     selectedPlayerId = target.id;
     manualSelectionCycleActive = true;
     manualSelectTimer = 2.5;
+
     const rank = available.findIndex((p) => p.id === target.id) + 1;
     showToast(`CONTROL: ${target.role} · ${rank}/${available.length}`, 0.9);
     return;
   }
+
   manualSelectionCycleActive = false;
   const carrier = ownerPlayer();
-  if (carrier && carrier.team === 0 && !carrier.goalie) { selectedPlayerId = carrier.id; return; }
+  if (carrier && carrier.team === 0 && !carrier.goalie) {
+    selectedPlayerId = carrier.id;
+    return;
+  }
   selectedPlayerId = available[0].id;
 }
 
