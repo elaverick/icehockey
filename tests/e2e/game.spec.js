@@ -181,8 +181,17 @@ test('the shared action control aims while held, shoots with possession and chec
     game.setPuckOwner('1-2');
     game.setCheckCooldown(0);
   });
-  expect((await snapshot(page)).puck.owner).toBe('1-2');
-  const beforeChecks = (await snapshot(page)).successfulChecks;
+  const prepared = await snapshot(page);
+  expect(prepared.selectedPlayer).toBe('0-2');
+  expect(prepared.puck.owner).toBe('1-2');
+  expect(prepared.faceoffCountdown).toBe(0);
+  expect(Math.hypot(
+    prepared.playerSprites.find((p) => p.id === '0-2').x - prepared.playerSprites.find((p) => p.id === '1-2').x,
+    prepared.playerSprites.find((p) => p.id === '0-2').y - prepared.playerSprites.find((p) => p.id === '1-2').y
+  )).toBeLessThan(82);
+  const beforeChecks = prepared.successfulChecks;
+  const beforeAttempts = prepared.checkAttempts;
+  const beforeReleases = prepared.actionReleaseCount;
   await page.keyboard.press('f');
   await page.waitForTimeout(50);
   expect((await snapshot(page)).successfulChecks).toBe(beforeChecks);
@@ -190,8 +199,16 @@ test('the shared action control aims while held, shoots with possession and chec
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview).toBe(null);
   await page.keyboard.up('x');
-  await page.waitForFunction((count) => window.__ICE_HOCKEY__.getSnapshot().successfulChecks > count, beforeChecks);
-  const checkedSprites = (await snapshot(page)).playerSprites;
+  await page.waitForFunction((count) => window.__ICE_HOCKEY__.getSnapshot().actionReleaseCount > count, beforeReleases);
+  const afterRelease = await snapshot(page);
+  expect(afterRelease.lastActionRelease).toEqual({ actorId: '0-2', action: 'check' });
+  await page.waitForFunction((count) => window.__ICE_HOCKEY__.getSnapshot().checkAttempts > count, beforeAttempts);
+  const afterAttempt = await snapshot(page);
+  expect(afterAttempt.lastCheckAttempt).toMatchObject({
+    actorId: '0-2', targetId: '1-2', successful: true
+  });
+  expect(afterAttempt.successfulChecks).toBeGreaterThan(beforeChecks);
+  const checkedSprites = afterAttempt.playerSprites;
   expect(checkedSprites.find((p) => p.id === '0-2').state).toBe('check');
   expect(checkedSprites.find((p) => p.id === '1-2').state).toBe('hit');
   await page.waitForTimeout(260);

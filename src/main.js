@@ -80,6 +80,10 @@ let faceoffCountdown = 1.1;
 let manualSelectTimer = 0;
 let checkCooldown = 0;
 let successfulChecks = 0;
+let checkAttempts = 0;
+let actionReleaseCount = 0;
+let lastActionRelease = null;
+let lastCheckAttempt = null;
 let intermissionTimer = 0;
 let previousState = 'live';
 let lastSelected = null;
@@ -375,8 +379,16 @@ function handleActionInput(input) {
   // Actions happen on release, after the held key has shown the aim direction.
   if (input.passReleased && puck.owner === active.id) passPuck(active);
   if (input.actionReleased) {
-    if (puck.owner === active.id) shootPuck(active);
-    else if (checkCooldown <= 0) attemptCheck(active);
+    actionReleaseCount += 1;
+    if (puck.owner === active.id) {
+      lastActionRelease = { actorId: active.id, action: 'shoot' };
+      shootPuck(active);
+    } else if (checkCooldown <= 0) {
+      lastActionRelease = { actorId: active.id, action: 'check' };
+      attemptCheck(active);
+    } else {
+      lastActionRelease = { actorId: active.id, action: 'cooldown' };
+    }
   }
 }
 
@@ -433,15 +445,25 @@ function releasePuck(actor, velocity, type) {
 }
 
 function attemptCheck(actor) {
+  checkAttempts += 1;
   checkCooldown = 0.9;
   const opponents = teams[otherTeam(actor.team)].players.filter((p) => p.active && !p.goalie);
   const target = opponents.sort((a, b) => distance(actor, a) - distance(actor, b))[0];
-  if (!target || distance(actor, target) > 82) return;
+  const targetDistance = target ? distance(actor, target) : Infinity;
+  const carrying = Boolean(target && puck.owner === target.id);
+  const puckDistance = target ? distance(puck, target) : Infinity;
+  const puckNearby = Boolean(target && puckDistance < 65);
+  lastCheckAttempt = {
+    actorId: actor.id, targetId: target?.id ?? null,
+    targetDistance: Number.isFinite(targetDistance) ? Math.round(targetDistance) : null,
+    puckOwner: puck.owner, puckDistance: Number.isFinite(puckDistance) ? Math.round(puckDistance) : null,
+    carrying, puckNearby, successful: false
+  };
+  if (!target || targetDistance > 82) return;
   setPlayerAnimationState(actor, 'check', 0.34);
-  const carrying = puck.owner === target.id;
-  const puckNearby = distance(puck, target) < 65;
   if (carrying || puckNearby) {
     successfulChecks += 1;
+    lastCheckAttempt.successful = true;
     setPlayerAnimationState(target, 'hit', 0.22);
     puck.owner = null;
     puck.x = target.x;
@@ -1312,9 +1334,13 @@ function getSnapshot() {
     selectedPlayer: selectedPlayerId,
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam, lastShotType: puck.lastShot?.type ?? null },
-    successfulChecks,
+    successfulChecks, checkAttempts, actionReleaseCount,
+    lastActionRelease, lastCheckAttempt,
+    faceoffCountdown: Number(faceoffCountdown.toFixed(3)),
+    checkCooldown: Number(checkCooldown.toFixed(3)),
     playerSprites: allPlayers().map((p) => ({
-      id: p.id, facing: p.facing, state: p.animationState, row: playerSpriteRow(p), column: p.facing
+      id: p.id, facing: p.facing, state: p.animationState, row: playerSpriteRow(p), column: p.facing,
+      x: Math.round(p.x), y: Math.round(p.y)
     })),
     puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
     arenaArt: { iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady, worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom },
