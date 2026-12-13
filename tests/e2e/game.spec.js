@@ -127,7 +127,9 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }, testIn
   expect(visual.sourceHeight).toBe(18);
   expect(visual.renderWidth).toBe(24);
   expect(visual.renderHeight).toBe(18);
-  expect(visual.renderHeight).toBeGreaterThan(visual.sourceHeight);
+  expect(visual.renderWidth).toBe(visual.sourceWidth);
+  expect(visual.renderHeight).toBe(visual.sourceHeight);
+  expect(visual.renderWidth / visual.renderHeight).toBeCloseTo(4 / 3, 2);
   // Freeze the game, put the puck in unobstructed ice, and capture it after
   // the opening callout has faded so the screenshot is useful for visual QA.
   await page.evaluate(() => {
