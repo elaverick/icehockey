@@ -107,3 +107,17 @@ test('skaters can move into the end-zone behind the goal line', async ({ page })
   expect(game.selectedPosition.x).toBeLessThan(game.goalLines.left);
   expect(game.selectedPosition.y).toBeGreaterThan(650);
 });
+
+test('directional pass preview appears while carrying the puck and clears on release', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  const preview = await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerPuck();
+    return game.getSnapshot();
+  });
+  expect(preview.passPreview).not.toBeNull();
+  expect(preview.passPreview.x).toBeGreaterThan(preview.selectedPosition.x);
+  await page.evaluate(() => window.__ICE_HOCKEY__.pass());
+  expect((await snapshot(page)).passPreview).toBe(null);
+});
