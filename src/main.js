@@ -759,7 +759,7 @@ function drawPlayer(ctx, p) {
   const speed = Math.hypot(p.vx, p.vy);
   const row = p.team === 0 ? (speed > 65 ? 1 : 0) : (speed > 65 ? 3 : 2);
   const col = p.facing;
-  const cellWidth = 64; const cellHeight = 62.75;
+  const cellWidth = 32; const cellHeight = 31.5;
   ctx.save();
   // Small ground shadow and selection reticle.
   ctx.fillStyle = 'rgba(16,50,70,.22)'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y + 18, p.goalie ? 40 : 32, 15, 0, 0, Math.PI * 2); ctx.fill();
