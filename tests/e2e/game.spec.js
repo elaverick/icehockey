@@ -117,3 +117,15 @@ test('directional pass preview appears while carrying the puck and clears on rel
   await page.evaluate(() => window.__ICE_HOCKEY__.pass());
   expect((await snapshot(page)).passPreview).toBe(null);
 });
+
+test('puck renders as a visible multi-row pixel sprite', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puckSprite.ready === true);
+  const visual = (await snapshot(page)).puckSprite;
+  expect(visual.sourceWidth).toBe(24);
+  expect(visual.sourceHeight).toBe(16);
+  expect(visual.renderWidth).toBe(36);
+  expect(visual.renderHeight).toBe(24);
+  expect(visual.renderHeight).toBeGreaterThan(visual.sourceHeight);
+});
