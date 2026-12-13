@@ -171,9 +171,10 @@ test('the shared action control aims while held, shoots with possession and chec
     const game = window.__ICE_HOCKEY__;
     game.setControlledPlayerId('0-2');
     game.setPlayerPosition('0-2', 1000, 840);
-    game.setPlayerPosition('1-2', 1048, 840);
+    game.setPlayerPosition('1-2', 1048, 840, true);
     game.setPuckOwner('1-2');
   });
+  expect((await snapshot(page)).puck.owner).toBe('1-2');
   const beforeChecks = (await snapshot(page)).successfulChecks;
   await page.keyboard.press('f');
   await page.waitForTimeout(50);
