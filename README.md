@@ -37,9 +37,8 @@ Files are stored in `assets/arena/`:
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Skate | WASD / arrow keys | Left stick / D-pad |
-| Pass | Hold Z to aim, release to pass | Hold A / Cross to aim, release to pass |
-| Shoot / check | Hold X / Space to aim; release shoots with the puck or checks without it | Hold X / Square or right trigger; release shoots with the puck or checks without it |
-| Switch player | C / Tab | Y / Triangle |
+| Pass / change player | Hold Enter to aim and release to pass when the controlled skater has the puck; tap Enter without possession to cycle through your active skaters by current distance to the puck | A / Cross or Y / Triangle; hold and release to pass with possession, press to cycle players without it |
+| Shoot / check | Hold Space to aim; release shoots with the puck or checks without it | Hold X / Square or right trigger; release shoots with the puck or checks without it |
 | Pause | Esc | Start |
 | Restart after final horn | R | — |
 
@@ -47,7 +46,7 @@ The current build is single-player against the computer. Player-two controls are
 
 ## Gameplay notes
 
-- Player selection follows the puck automatically and can be manually overridden.
+- Player selection follows the puck automatically. Without possession, Enter cycles active skaters from nearest to furthest from the puck; the order is recalculated on every press so it follows changes in player positions and puck location.
 - Passing and shooting use the player's current skating/aim direction.
 - Aim guidance appears only while the pass or action control is held; a green target marks a pass that has snapped to a teammate.
 - The shared action control shoots when the controlled skater has possession and attempts a body check otherwise.

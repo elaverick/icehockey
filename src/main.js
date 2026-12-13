@@ -68,8 +68,11 @@ arenaArt.boards.addEventListener('load', () => { arenaArt.boardsReady = true; })
 const keys = new Set();
 const pressed = new Set();
 const gamepads = new Map();
-let previousPassHeld = false;
+let previousContextualHeld = false;
 let previousActionHeld = false;
+let contextualInputMode = null; // pass | switch
+let contextualActorId = null;
+let manualSelectionCycleActive = false;
 let currentInput = { passHeld: false, actionHeld: false };
 let lastGamepadButtons = [];
 let lastFrame = performance.now();
@@ -132,6 +135,10 @@ function setupTeams() {
     });
   }
   selectedPlayerId = teams[0].players.find((p) => p.role === 'C')?.id ?? teams[0].players[1].id;
+  manualSelectTimer = 0;
+  manualSelectionCycleActive = false;
+  contextualInputMode = null;
+  contextualActorId = null;
 }
 
 function allPlayers() { return teams.flatMap((team) => team.players); }
@@ -317,29 +324,40 @@ function updatePenaltyClock(dt) {
 function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function angleDot(ax, ay, bx, by) { const a = normalize(ax, ay); const b = normalize(bx, by); return a.x * b.x + a.y * b.y; }
 
+function availablePlayersByPuckDistance() {
+  return teams[0].players
+    .filter((p) => !p.goalie && p.active)
+    .sort((a, b) => distance(a, puck) - distance(b, puck) || a.number - b.number);
+}
+
 function selectPlayer(manual = false) {
-  const available = teams[0].players.filter((p) => !p.goalie && p.active);
+  const available = availablePlayersByPuckDistance();
   if (!available.length) return;
   if (manual) {
     const currentIndex = available.findIndex((p) => p.id === selectedPlayerId);
-    selectedPlayerId = available[(currentIndex + 1) % available.length].id;
+    const target = !manualSelectionCycleActive || currentIndex < 0
+      ? available[0]
+      : available[(currentIndex + 1) % available.length];
+    selectedPlayerId = target.id;
+    manualSelectionCycleActive = true;
     manualSelectTimer = 2.5;
-    showToast(`CONTROL: ${available[(currentIndex + 1) % available.length].role}` , 0.9);
+    const rank = available.findIndex((p) => p.id === target.id) + 1;
+    showToast(`CONTROL: ${target.role} · ${rank}/${available.length}`, 0.9);
     return;
   }
+  manualSelectionCycleActive = false;
   const carrier = ownerPlayer();
   if (carrier && carrier.team === 0 && !carrier.goalie) { selectedPlayerId = carrier.id; return; }
-  const closest = available.reduce((best, current) => distance(current, puck) < distance(best, puck) ? current : best, available[0]);
-  selectedPlayerId = closest.id;
+  selectedPlayerId = available[0].id;
 }
 
 function readInput() {
   const x = (keys.has('ArrowRight') || keys.has('d') || keys.has('D') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') || keys.has('A') ? 1 : 0);
   const y = (keys.has('ArrowDown') || keys.has('s') || keys.has('S') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') || keys.has('W') ? 1 : 0);
   let move = normalize(x, y);
-  let gamepadPassHeld = false;
+  let gamepadContextualHeld = false;
+  let gamepadContextualPressed = false;
   let gamepadActionHeld = false;
-  let switchPlayer = pressed.has('c') || pressed.has('C') || pressed.has('Tab');
   let pause = pressed.has('Escape');
   const gamepad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
   if (gamepad) {
@@ -349,35 +367,61 @@ function readInput() {
     if (Math.hypot(gx, gy) > 0.18) move = normalize(gx, gy);
     const buttonStates = (gamepad.buttons ?? []).map((button) => Boolean(button.pressed));
     const buttonPressed = (index) => Boolean(buttonStates[index] && !lastGamepadButtons[index]);
-    // A / Cross holds a pass preview. X / Square or the right trigger is the
-    // contextual action: shoot with possession, check without it.
-    gamepadPassHeld = Boolean(buttonStates[0]);
+    // A / Cross and Y / Triangle share the contextual pass / player-select action.
+    // X / Square or the right trigger remains shoot / check.
+    gamepadContextualHeld = Boolean(buttonStates[0] || buttonStates[3]);
+    gamepadContextualPressed = buttonPressed(0) || buttonPressed(3);
     gamepadActionHeld = Boolean(buttonStates[2] || buttonStates[7]);
-    switchPlayer ||= buttonPressed(3);
     pause ||= buttonPressed(9);
     lastGamepadButtons = buttonStates;
   } else {
     lastGamepadButtons = [];
   }
 
-  const passHeld = keys.has('z') || keys.has('Z') || gamepadPassHeld;
-  const actionHeld = keys.has('x') || keys.has('X') || keys.has(' ') || gamepadActionHeld;
-  const passReleased = previousPassHeld && !passHeld;
+  const contextualHeld = keys.has('Enter') || gamepadContextualHeld;
+  const contextualPressed = pressed.has('Enter') || gamepadContextualPressed || (contextualHeld && !previousContextualHeld);
+  const contextualReleased = previousContextualHeld && !contextualHeld;
+  const passHeld = contextualHeld && (
+    contextualInputMode === 'pass' ||
+    (contextualInputMode === null && puck.owner === selectedPlayerId)
+  );
+  const actionHeld = keys.has(' ') || gamepadActionHeld;
   const actionReleased = previousActionHeld && !actionHeld;
-  previousPassHeld = passHeld;
+  previousContextualHeld = contextualHeld;
   previousActionHeld = actionHeld;
-  return { move, passHeld, actionHeld, passReleased, actionReleased, switchPlayer, pause };
+  return { move, passHeld, contextualPressed, contextualReleased, actionHeld, actionReleased, pause };
 }
 
 function handleActionInput(input) {
   if (input.pause) { togglePause(); return; }
-  if (input.switchPlayer) selectPlayer(true);
+
+  if (input.contextualPressed && state === 'live') {
+    const active = controlledPlayer();
+    if (active?.active) {
+      contextualActorId = active.id;
+      if (puck.owner === active.id) {
+        contextualInputMode = 'pass';
+      } else {
+        contextualInputMode = 'switch';
+        selectPlayer(true);
+      }
+    }
+  }
+
+  if (input.contextualReleased) {
+    const actor = findPlayer(contextualActorId);
+    if (contextualInputMode === 'pass' && actor?.active && puck.owner === actor.id &&
+        state === 'live' && faceoffCountdown <= 0) passPuck(actor);
+    contextualInputMode = null;
+    contextualActorId = null;
+  }
+
   if (state !== 'live' || faceoffCountdown > 0) return;
   const active = controlledPlayer();
   if (!active || !active.active) return;
 
-  // Actions happen on release, after the held key has shown the aim direction.
-  if (input.passReleased && puck.owner === active.id) passPuck(active);
+  // Space shoots or checks on release; Enter passes on release when the
+  // controlled skater had possession when the button was first pressed.
   if (input.actionReleased) {
     actionReleaseCount += 1;
     if (puck.owner === active.id) {
@@ -636,7 +680,11 @@ function acquirePuck() {
     if (puck.lastShot) puck.lastShot.touchedAfterLaunch = true;
     puck.vx = closest.vx * 0.35;
     puck.vy = closest.vy * 0.35;
-    if (closest.team === 0 && !closest.goalie) selectedPlayerId = closest.id;
+    if (closest.team === 0 && !closest.goalie) {
+      selectedPlayerId = closest.id;
+      manualSelectTimer = 0;
+      manualSelectionCycleActive = false;
+    }
   }
 }
 
@@ -1262,7 +1310,7 @@ function togglePause() {
 
 function onKeyDown(event) {
   const key = event.key;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(key)) event.preventDefault();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(key)) event.preventDefault();
   if (key === 'r' || key === 'R') { if (state === 'complete') restartMatch(); }
   if (key === 'Escape') { pressed.add('Escape'); return; }
   if (!keys.has(key)) pressed.add(key);
@@ -1274,8 +1322,10 @@ window.addEventListener('keydown', onKeyDown);
 window.addEventListener('keyup', onKeyUp);
 window.addEventListener('blur', () => {
   keys.clear();
-  previousPassHeld = false;
+  previousContextualHeld = false;
   previousActionHeld = false;
+  contextualInputMode = null;
+  contextualActorId = null;
   currentInput = { passHeld: false, actionHeld: false };
 });
 ui.pause.addEventListener('click', togglePause);
@@ -1332,6 +1382,9 @@ function getSnapshot() {
     score: teams.map((team) => team.score),
     players: teams.map((team) => team.players.filter((p) => p.active).length),
     selectedPlayer: selectedPlayerId,
+    playerSelectionOrder: availablePlayersByPuckDistance().map((p) => ({
+      id: p.id, distance: Math.round(distance(p, puck))
+    })),
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam, lastShotType: puck.lastShot?.type ?? null },
     successfulChecks, checkAttempts, actionReleaseCount,
@@ -1363,11 +1416,11 @@ window.__ICE_HOCKEY__ = {
   simulatePeriodEnd: () => { faceoffCountdown = 0; gameSeconds = 0; updatePeriodClock(0); },
   check: () => attemptCheck(controlledPlayer()),
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastTouchTeam = null; puck.lastShot = null; },
-  setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
+  setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; manualSelectionCycleActive = false; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
   setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
   setPlayerPosition: (id, x, y, freeze = false) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; p.testFrozen = freeze; } },
-  setControlledPlayerId: (id) => { const p = findPlayer(id); if (p && p.team === 0 && !p.goalie) { selectedPlayerId = p.id; manualSelectTimer = 2.5; } },
-  setPuckOwner: (id) => { const p = findPlayer(id); if (p && p.active && !p.goalie) { puck.owner = p.id; puck.x = p.x; puck.y = p.y; puck.vx = 0; puck.vy = 0; puck.lastTouchTeam = p.team; puck.lastShot = null; p.aiCooldown = 1000; } },
+  setControlledPlayerId: (id) => { const p = findPlayer(id); if (p && p.team === 0 && !p.goalie) { selectedPlayerId = p.id; manualSelectTimer = 2.5; manualSelectionCycleActive = false; } },
+  setPuckOwner: (id) => { const p = findPlayer(id); if (p && p.active && !p.goalie) { puck.owner = p.id; puck.x = p.x; puck.y = p.y; puck.vx = 0; puck.vy = 0; puck.lastTouchTeam = p.team; puck.lastShot = null; p.aiCooldown = 1000; if (p.team === 0) { selectedPlayerId = p.id; manualSelectionCycleActive = false; } } },
   setCheckCooldown: (seconds = 0) => { checkCooldown = Math.max(0, seconds); },
   setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }

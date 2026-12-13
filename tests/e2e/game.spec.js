@@ -66,13 +66,28 @@ test('scoreboard, compressed match clock and pause/resume work', async ({ page }
   await page.waitForTimeout(2300);
 });
 
-test('player cycling and face-off reset preserve full teams', async ({ page }) => {
+test('Enter cycles skaters by live puck distance and face-off reset preserves full teams', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
-  const first = await snapshot(page);
-  await page.keyboard.press('c');
-  const second = await snapshot(page);
-  expect(second.selectedPlayer).not.toBe(first.selectedPlayer);
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setPuck(900, 840);
+    [['0-2', 1000], ['0-3', 1100], ['0-4', 1200], ['0-5', 1350], ['0-6', 1500]]
+      .forEach(([id, x]) => game.setPlayerPosition(id, x, 840, true));
+    game.setControlledPlayerId('0-6');
+  });
+  expect((await snapshot(page)).playerSelectionOrder.map((p) => p.id))
+    .toEqual(['0-2', '0-3', '0-4', '0-5', '0-6']);
+  await page.keyboard.press('Enter');
+  expect((await snapshot(page)).selectedPlayer).toBe('0-2');
+  await page.keyboard.press('Enter');
+  expect((await snapshot(page)).selectedPlayer).toBe('0-3');
+  await page.evaluate(() => window.__ICE_HOCKEY__.setPuck(1350, 890));
+  expect((await snapshot(page)).playerSelectionOrder.map((p) => p.id))
+    .toEqual(['0-5', '0-4', '0-6', '0-3', '0-2']);
+  await page.keyboard.press('Enter');
+  expect((await snapshot(page)).selectedPlayer).toBe('0-2');
   await page.evaluate(() => window.__ICE_HOCKEY__.simulateGoal(1));
   await page.waitForTimeout(2400);
   expect((await snapshot(page)).players).toEqual([6, 6]);
@@ -130,7 +145,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   });
   expect((await snapshot(page)).aimPreview).toBe(null);
 
-  await page.keyboard.down('z');
+  await page.keyboard.down('Enter');
   await page.waitForTimeout(100);
   const whiteAim = (await snapshot(page)).aimPreview;
   expect(whiteAim).not.toBeNull();
@@ -148,7 +163,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   // The renderer draws a second, larger green ring around the receiving player.
   await page.screenshot({ path: testInfo.outputPath('pixel-pass-aim-green-snap.png'), fullPage: true });
 
-  await page.keyboard.up('z');
+  await page.keyboard.up('Enter');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'pass');
   expect((await snapshot(page)).aimPreview).toBe(null);
 });
@@ -159,10 +174,10 @@ test('the shared action control aims while held, shoots with possession and chec
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
   await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
   const shooterId = (await snapshot(page)).selectedPlayer;
-  await page.keyboard.down('x');
+  await page.keyboard.down(' ');
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview?.mode).toBe('shoot');
-  await page.keyboard.up('x');
+  await page.keyboard.up(' ');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'shot');
   const afterShot = await snapshot(page);
   const shotSprite = afterShot.playerSprites.find((p) => p.id === shooterId);
@@ -171,8 +186,8 @@ test('the shared action control aims while held, shoots with possession and chec
   expect(Math.hypot(afterShot.puck.vx, afterShot.puck.vy)).toBeGreaterThan(0);
   expect((await snapshot(page)).aimPreview).toBe(null);
 
-  // The old dedicated F check key is intentionally inert. X now checks
-  // contextually when the selected player has no puck.
+  // The old dedicated F key and former X action key are intentionally inert.
+  // Space checks contextually when the selected player has no puck.
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
     game.setControlledPlayerId('0-2');
@@ -193,12 +208,14 @@ test('the shared action control aims while held, shoots with possession and chec
   const beforeAttempts = prepared.checkAttempts;
   const beforeReleases = prepared.actionReleaseCount;
   await page.keyboard.press('f');
+  await page.keyboard.press('x');
   await page.waitForTimeout(50);
   expect((await snapshot(page)).successfulChecks).toBe(beforeChecks);
-  await page.keyboard.down('x');
+  expect((await snapshot(page)).actionReleaseCount).toBe(beforeReleases);
+  await page.keyboard.down(' ');
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview).toBe(null);
-  await page.keyboard.up('x');
+  await page.keyboard.up(' ');
   await page.waitForFunction((count) => window.__ICE_HOCKEY__.getSnapshot().actionReleaseCount > count, beforeReleases);
   const afterRelease = await snapshot(page);
   expect(afterRelease.lastActionRelease).toEqual({ actorId: '0-2', action: 'check' });
