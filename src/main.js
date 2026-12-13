@@ -8,8 +8,8 @@ const VIEW = { width: 1280, height: 720 };
 const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORLD.bottom, centreX: WORLD.centreX, centreY: WORLD.centreY };
 const GOAL_Y = WORLD.centreY;
 const GOAL_HALF = GOAL_HALF_WIDTH;
-const PUCK_DRAW_WIDTH = 24;
-const PUCK_DRAW_HEIGHT = 18;
+const PUCK_DRAW_WIDTH = 22;
+const PUCK_DRAW_HEIGHT = 20;
 const TEAMS = [
   { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
   { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
@@ -870,7 +870,7 @@ function drawPlayer(ctx, p) {
 }
 
 function drawPuck(ctx) {
-  // Native-size pixel sprite: keep the 24x18 silhouette intact and avoid stretching.
+  // Native-size pixel sprite: keep the 22x20 overhead disc intact and avoid stretching.
   for (const trail of puck.trail) {
     const alpha = clamp(trail.life / 0.28, 0, 1) * 0.36;
     ctx.globalAlpha = alpha;
