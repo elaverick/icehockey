@@ -90,3 +90,37 @@ test('arena world has symmetric space for crowd, glass and dasher boards', () =>
   assert.equal(WORLD.centreY, 840);
   assert.equal(WORLD.top, WORLD.height - WORLD.bottom);
 });
+
+import {
+  FACEOFF_DURATION_SECONDS, updateFaceoffAdvantage,
+  faceoffWinProbability, resolveFaceoffWinner
+} from '../src/game-core.js';
+
+test('face-offs run for three seconds', () => {
+  assert.equal(FACEOFF_DURATION_SECONDS, 3);
+});
+
+test('button presses pull the face-off advantage towards the home team against steady opponent pressure', () => {
+  assert.equal(updateFaceoffAdvantage(0, 1, false), -0.2);
+  assert.ok(updateFaceoffAdvantage(0, 1, true) < 0);
+  assert.ok(updateFaceoffAdvantage(0, 0, true) > 0);
+});
+
+test('face-off advantage stays inside the two team end-stops', () => {
+  assert.equal(updateFaceoffAdvantage(0.98, 0, true), 1);
+  assert.equal(updateFaceoffAdvantage(-0.98, 1, false), -1);
+});
+
+test('face-off winning probability increases monotonically with the home push', () => {
+  assert.equal(faceoffWinProbability(-1), 0.06);
+  assert.equal(faceoffWinProbability(0), 0.5);
+  assert.equal(faceoffWinProbability(1), 0.94);
+  assert.ok(faceoffWinProbability(0.6) > faceoffWinProbability(0.2));
+});
+
+test('face-off end-stops decide the winner and the timed draw uses the weighted chance', () => {
+  assert.equal(resolveFaceoffWinner(1, 0.99), 0);
+  assert.equal(resolveFaceoffWinner(-1, 0.01), 1);
+  assert.equal(resolveFaceoffWinner(0.5, 0.7), 0);
+  assert.equal(resolveFaceoffWinner(0.5, 0.8), 1);
+});

@@ -47,3 +47,23 @@ export function accelerate(current, input, maxSpeed, rate, drag, dt) {
   const speed = Math.hypot(x, y); if (speed > maxSpeed) { x = x / speed * maxSpeed; y = y / speed * maxSpeed; }
   return { x, y };
 }
+
+export const FACEOFF_DURATION_SECONDS = 3;
+
+export function updateFaceoffAdvantage(progress, deltaSeconds, homeButtonPressed = false) {
+  const safeDelta = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
+  const buttonBoost = homeButtonPressed ? 0.16 : 0;
+  const opponentPressure = safeDelta * 0.20;
+  return clamp(progress + buttonBoost - opponentPressure, -1, 1);
+}
+
+export function faceoffWinProbability(progress) {
+  return clamp(0.5 + clamp(progress, -1, 1) * 0.44, 0.06, 0.94);
+}
+
+export function resolveFaceoffWinner(progress, randomValue = Math.random()) {
+  const advantage = clamp(progress, -1, 1);
+  if (advantage >= 1) return 0;
+  if (advantage <= -1) return 1;
+  return randomValue < faceoffWinProbability(advantage) ? 0 : 1;
+}
