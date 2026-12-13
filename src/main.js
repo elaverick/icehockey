@@ -548,7 +548,7 @@ function acquirePuck() {
     if (puck.lastShot) puck.lastShot.touchedAfterLaunch = true;
     puck.vx = closest.vx * 0.35;
     puck.vy = closest.vy * 0.35;
-    if (closest.team === 0 && !closest.goalie) selectPlayer(false);
+    if (closest.team === 0 && !closest.goalie && manualSelectTimer <= 0) selectPlayer(false);
   }
 }
 
