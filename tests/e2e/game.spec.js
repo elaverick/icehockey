@@ -49,7 +49,16 @@ test('scoreboard, compressed match clock and pause/resume work', async ({ page }
   expect((await snapshot(page)).state).toBe('paused');
   await page.locator('#resume-button').click();
   expect((await snapshot(page)).state).toBe('live');
-  await page.evaluate(() => window.__ICE_HOCKEY__.setPuck(2417, 650, 500, 0));
+  await page.evaluate(() => {
+    const line = window.__ICE_HOCKEY__.getSnapshot().goalLines.right;
+    window.__ICE_HOCKEY__.setPuck(line - 8, 650 + 112, 500, 0);
+  });
+  await page.waitForTimeout(120);
+  await expect(page.locator('#home-score')).toHaveText('0');
+  await page.evaluate(() => {
+    const line = window.__ICE_HOCKEY__.getSnapshot().goalLines.right;
+    window.__ICE_HOCKEY__.setPuck(line - 8, 650, 500, 0);
+  });
   await expect(page.locator('#home-score')).toHaveText('1');
   await page.waitForTimeout(2300);
 });
@@ -76,4 +85,20 @@ test('period transitions switch ends and restart with a fresh five-minute clock'
   expect(next.formattedClock).toBe('5:00');
   expect(next.attackDirections).toEqual([-1, 1]);
   expect(next.players).toEqual([6, 6]);
+});
+
+test('skaters can move into the end-zone behind the goal line', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    const line = game.getSnapshot().goalLines.left;
+    game.setControlledPlayerPosition(line - 40, 650 + 170);
+  });
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(260);
+  await page.keyboard.up('ArrowLeft');
+  const game = await snapshot(page);
+  expect(game.selectedPosition.x).toBeLessThan(game.goalLines.left);
+  expect(game.selectedPosition.y).toBeGreaterThan(650);
 });
