@@ -729,23 +729,23 @@ function drawCrowdBand(ctx, y, flip = false) {
 function drawGlassBand(ctx, y) {
   const left = WORLD.left - 5;
   const width = WORLD.right - WORLD.left + 10;
-  ctx.fillStyle = 'rgba(51,119,181,.28)';
+  ctx.fillStyle = 'rgba(109,170,217,.16)';
   ctx.fillRect(left, y, width, GLASS_HEIGHT);
   // Broad transparent panes and dark uprights reproduce the plexiglass rhythm.
   for (let x = left + 10; x < WORLD.right - 8; x += 152) {
-    ctx.fillStyle = 'rgba(182,224,255,.16)';
+    ctx.fillStyle = 'rgba(210,238,255,.22)';
     ctx.fillRect(x, y + 5, 145, GLASS_HEIGHT - 10);
-    ctx.fillStyle = '#1c3d69';
+    ctx.fillStyle = '#395e82';
     ctx.fillRect(x + 144, y, 8, GLASS_HEIGHT);
-    ctx.fillStyle = 'rgba(240,250,255,.68)';
+    ctx.fillStyle = 'rgba(240,250,255,.58)';
     ctx.fillRect(x + 145, y + 3, 2, GLASS_HEIGHT - 6);
-    ctx.fillStyle = 'rgba(219,243,255,.34)';
+    ctx.fillStyle = 'rgba(219,243,255,.42)';
     ctx.fillRect(x + 16, y + 11, 3, 23);
     ctx.fillRect(x + 76, y + 8, 2, 17);
   }
   ctx.fillStyle = '#d8f0ff';
   ctx.fillRect(left, y, width, 4);
-  ctx.fillStyle = '#18355e';
+  ctx.fillStyle = '#456b91';
   ctx.fillRect(left, y + GLASS_HEIGHT - 5, width, 5);
 }
 
@@ -825,7 +825,7 @@ function drawRink(ctx) {
 
   const icePattern = getIcePattern(ctx);
   if (icePattern) {
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.46;
     ctx.fillStyle = icePattern;
     ctx.fillRect(left, top, width, height);
     ctx.globalAlpha = 1;
