@@ -10,6 +10,9 @@ const GOAL_Y = WORLD.centreY;
 const GOAL_HALF = GOAL_HALF_WIDTH;
 const PUCK_DRAW_WIDTH = 26;
 const PUCK_DRAW_HEIGHT = 25;
+const CROWD_HEIGHT = 120;
+const GLASS_HEIGHT = 60;
+const BOARD_HEIGHT = 80;
 const TEAMS = [
   { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
   { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
@@ -47,6 +50,20 @@ let puckSprite = new Image();
 puckSprite.src = './assets/puck.png';
 let puckSpriteReady = false;
 puckSprite.addEventListener('load', () => { puckSpriteReady = true; });
+
+// Arena art is generated from the concept artwork and kept as separate
+// world-space layers so the scrolling camera reveals the stands and glass.
+const arenaArt = {
+  ice: new Image(), crowd: new Image(), boards: new Image(),
+  iceReady: false, crowdReady: false, boardsReady: false,
+  icePattern: null, patternContext: null
+};
+arenaArt.ice.src = './assets/arena/ice-tile.png';
+arenaArt.crowd.src = './assets/arena/crowd-strip.png';
+arenaArt.boards.src = './assets/arena/boards-strip.png';
+arenaArt.ice.addEventListener('load', () => { arenaArt.iceReady = true; });
+arenaArt.crowd.addEventListener('load', () => { arenaArt.crowdReady = true; });
+arenaArt.boards.addEventListener('load', () => { arenaArt.boardsReady = true; });
 
 const keys = new Set();
 const pressed = new Set();
@@ -685,70 +702,213 @@ function update(dt) {
   if (hudAccumulator > 0.12) { syncHud(); hudAccumulator = 0; }
 }
 
-function drawRink(ctx) {
-  const left = WORLD.left; const top = WORLD.top; const width = WORLD.right - WORLD.left; const height = WORLD.bottom - WORLD.top;
-  // Dashed broadcast-style background around the boards.
-  ctx.fillStyle = '#aacfc9'; ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  ctx.fillStyle = '#96bbb7';
-  for (let y = 0; y < WORLD.height; y += 66) for (let x = (y / 66 % 2) * 33; x < WORLD.width; x += 66) ctx.fillRect(x, y, 28, 28);
-  // Board shadow and painted perimeter.
-  roundRect(ctx, left - 20, top - 20, width + 40, height + 40, 88, '#0b2547');
-  roundRect(ctx, left - 9, top - 9, width + 18, height + 18, 80, '#fff3d5');
-  roundRect(ctx, left, top, width, height, 72, '#d8f8f3');
+function drawCrowdBand(ctx, y, flip = false) {
   ctx.save();
-  roundRectPath(ctx, left + 5, top + 5, width - 10, height - 10, 67);
-  ctx.clip();
-  const gradient = ctx.createLinearGradient(left, top, WORLD.right, WORLD.bottom);
-  gradient.addColorStop(0, '#d7f8f3'); gradient.addColorStop(0.48, '#c8f1ed'); gradient.addColorStop(1, '#d5f8f2');
-  ctx.fillStyle = gradient; ctx.fillRect(left, top, width, height);
-  // Ice grain.
-  ctx.globalAlpha = 0.16;
-  for (let i = 0; i < 440; i += 1) {
-    const x = left + ((i * 157) % Math.floor(width));
-    const y = top + ((i * 239) % Math.floor(height));
-    ctx.fillStyle = i % 3 ? '#fff' : '#70c5c0'; ctx.fillRect(x, y, 2 + i % 3, 2);
+  if (flip) {
+    ctx.translate(0, y * 2 + CROWD_HEIGHT);
+    ctx.scale(1, -1);
   }
-  ctx.globalAlpha = 1;
-  // Red goal lines sit well inside the end boards, leaving playable ice behind each net.
-  ctx.fillStyle = 'rgba(238,70,82,.18)'; ctx.fillRect(WORLD.centreX - 4, top, 8, height);
-  ctx.fillStyle = 'rgba(47,92,219,.17)'; ctx.fillRect(840, top, 9, height); ctx.fillRect(1751, top, 9, height);
-  ctx.strokeStyle = '#e94d5a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(WORLD.centreX, top); ctx.lineTo(WORLD.centreX, WORLD.bottom); ctx.stroke();
-  ctx.strokeStyle = '#466ad8'; ctx.lineWidth = 6; [845, 1755].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
-  ctx.strokeStyle = 'rgba(236,79,91,.7)'; ctx.lineWidth = 5; [GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
-  // Centre circle and logo.
-  ctx.strokeStyle = 'rgba(56,112,195,.7)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 146, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 12, 0, Math.PI * 2); ctx.fillStyle = '#e94d5a'; ctx.fill();
-  ctx.fillStyle = 'rgba(35,78,141,.12)'; ctx.font = '900 84px Impact, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ARCADE', WORLD.centreX, WORLD.centreY - 12); ctx.font = '900 68px Impact, sans-serif'; ctx.fillText('LEAGUE', WORLD.centreX, WORLD.centreY + 60);
-  // Face-off circles and spots.
-  const faceoffXs = [520, 2080];
-  faceoffXs.forEach((x) => {
-    [390, 910].forEach((y) => {
-      ctx.strokeStyle = 'rgba(49,94,192,.58)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 88, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fillStyle = '#e64e58'; ctx.fill();
-      ctx.strokeStyle = 'rgba(229,74,83,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 35, y); ctx.lineTo(x + 35, y); ctx.stroke();
-    });
-  });
-  [WORLD.centreX, 390, 910].forEach((yOrX, i) => {
-    if (i === 0) return;
-  });
-  // Goal creases are centred on the actual goal lines.
-  for (const x of [GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X]) {
-    const sign = x < WORLD.centreX ? 1 : -1;
-    ctx.fillStyle = 'rgba(77,145,220,.24)'; ctx.beginPath(); ctx.moveTo(x + sign * 8, GOAL_Y - 138); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(55,107,189,.55)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.stroke();
+  ctx.fillStyle = '#111b34';
+  ctx.fillRect(0, y, WORLD.width, CROWD_HEIGHT);
+  if (arenaArt.crowdReady) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(arenaArt.crowd, 0, y, WORLD.width, CROWD_HEIGHT);
+  } else {
+    // Simple fallback seating blocks while the generated crowd strip loads.
+    for (let x = 0; x < WORLD.width; x += 28) {
+      const color = ['#263b66', '#bf3f57', '#e6b94f', '#345aa2'][Math.floor(x / 28) % 4];
+      ctx.fillStyle = color;
+      ctx.fillRect(x + 4, y + 38 + (x % 3) * 3, 12, 16);
+      ctx.fillStyle = '#f3c78e';
+      ctx.fillRect(x + 7, y + 31 + (x % 3) * 3, 7, 7);
+    }
   }
   ctx.restore();
-  // Nets straddle the goal line and extend back into the end-zone, not outside the rink.
-  drawNet(ctx, GOAL_LINE_LEFT_X, GOAL_Y, -1);
-  drawNet(ctx, GOAL_LINE_RIGHT_X, GOAL_Y, 1);
-  // Boards and rink sponsor blocks.
-  ctx.strokeStyle = '#fdf3da'; ctx.lineWidth = 13; roundRectPath(ctx, left - 3, top - 3, width + 6, height + 6, 74); ctx.stroke();
-  ctx.strokeStyle = '#263f66'; ctx.lineWidth = 5; roundRectPath(ctx, left - 17, top - 17, width + 34, height + 34, 83); ctx.stroke();
-  for (let x = left + 250; x < WORLD.right - 200; x += 420) {
-    ctx.fillStyle = 'rgba(21,50,82,.75)'; ctx.fillRect(x, top - 13, 104, 8); ctx.fillRect(x + 18, WORLD.bottom + 5, 95, 7);
-  }
 }
 
+function drawGlassBand(ctx, y) {
+  const left = WORLD.left - 5;
+  const width = WORLD.right - WORLD.left + 10;
+  ctx.fillStyle = 'rgba(51,119,181,.28)';
+  ctx.fillRect(left, y, width, GLASS_HEIGHT);
+  // Broad transparent panes and dark uprights reproduce the plexiglass rhythm.
+  for (let x = left + 10; x < WORLD.right - 8; x += 152) {
+    ctx.fillStyle = 'rgba(182,224,255,.16)';
+    ctx.fillRect(x, y + 5, 145, GLASS_HEIGHT - 10);
+    ctx.fillStyle = '#1c3d69';
+    ctx.fillRect(x + 144, y, 8, GLASS_HEIGHT);
+    ctx.fillStyle = 'rgba(240,250,255,.68)';
+    ctx.fillRect(x + 145, y + 3, 2, GLASS_HEIGHT - 6);
+    ctx.fillStyle = 'rgba(219,243,255,.34)';
+    ctx.fillRect(x + 16, y + 11, 3, 23);
+    ctx.fillRect(x + 76, y + 8, 2, 17);
+  }
+  ctx.fillStyle = '#d8f0ff';
+  ctx.fillRect(left, y, width, 4);
+  ctx.fillStyle = '#18355e';
+  ctx.fillRect(left, y + GLASS_HEIGHT - 5, width, 5);
+}
+
+function drawBoardBand(ctx, y, bottom = false) {
+  const left = WORLD.left - 16;
+  const width = WORLD.right - WORLD.left + 32;
+  ctx.fillStyle = '#14294c';
+  roundRect(ctx, left, y, width, BOARD_HEIGHT, 34, '#14294c');
+  roundRect(ctx, left + 4, y + 3, width - 8, BOARD_HEIGHT - 6, 28, '#f5f4eb');
+  if (arenaArt.boardsReady) {
+    // The generated fascia is drawn upright on both sides; the kickplate is
+    // placed separately so sponsor lettering never appears upside-down.
+    const adX = WORLD.left + 120;
+    const adWidth = WORLD.right - WORLD.left - 240;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(arenaArt.boards, adX, y + (bottom ? 8 : 2), adWidth, BOARD_HEIGHT - 14);
+  } else {
+    for (let x = left + 120; x < WORLD.right - 100; x += 250) {
+      ctx.fillStyle = ['#263e76', '#a52d4a', '#e3b83f'][Math.floor(x / 250) % 3];
+      ctx.fillRect(x, y + 18, 170, 36);
+      ctx.fillStyle = '#fff6dd';
+      ctx.fillRect(x + 12, y + 27, 100, 5);
+    }
+  }
+  // Bright yellow kickplate faces the playing surface on both sides.
+  ctx.fillStyle = '#f4c43e';
+  ctx.fillRect(left + 8, bottom ? y : y + BOARD_HEIGHT - 11, width - 16, 8);
+  ctx.fillStyle = '#c4384c';
+  ctx.fillRect(left + 8, bottom ? y + 8 : y + BOARD_HEIGHT - 3, width - 16, 4);
+  ctx.fillStyle = '#203d6c';
+  ctx.fillRect(left + 8, bottom ? y + BOARD_HEIGHT - 5 : y + 1, width - 16, 4);
+}
+
+function getIcePattern(ctx) {
+  if (!arenaArt.iceReady) return null;
+  if (!arenaArt.icePattern || arenaArt.patternContext !== ctx) {
+    arenaArt.icePattern = ctx.createPattern(arenaArt.ice, 'repeat');
+    arenaArt.patternContext = ctx;
+  }
+  return arenaArt.icePattern;
+}
+
+function drawRink(ctx) {
+  const left = WORLD.left; const top = WORLD.top;
+  const width = WORLD.right - WORLD.left; const height = WORLD.bottom - WORLD.top;
+
+  // Stands, glass and advertising now live outside the playable sheet. They
+  // scroll with the rink, rather than being a static overlay on the viewport.
+  ctx.fillStyle = '#09162e';
+  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  drawCrowdBand(ctx, 0);
+  drawCrowdBand(ctx, WORLD.height - CROWD_HEIGHT, true);
+  drawGlassBand(ctx, CROWD_HEIGHT);
+  drawGlassBand(ctx, WORLD.height - CROWD_HEIGHT - GLASS_HEIGHT);
+  drawBoardBand(ctx, CROWD_HEIGHT + GLASS_HEIGHT, false);
+  drawBoardBand(ctx, WORLD.height - CROWD_HEIGHT - GLASS_HEIGHT - BOARD_HEIGHT, true);
+
+  // Deep outer boards and rounded end caps.
+  roundRect(ctx, left - 22, top - 22, width + 44, height + 44, 88, '#11294d');
+  roundRect(ctx, left - 13, top - 13, width + 26, height + 26, 80, '#e8f4fb');
+  roundRect(ctx, left - 5, top - 5, width + 10, height + 10, 74, '#2d4f82');
+  roundRect(ctx, left, top, width, height, 70, '#d7ecfa');
+
+  ctx.save();
+  roundRectPath(ctx, left + 5, top + 5, width - 10, height - 10, 65);
+  ctx.clip();
+
+  const gradient = ctx.createLinearGradient(left, top, WORLD.right, WORLD.bottom);
+  gradient.addColorStop(0, '#bde3fa');
+  gradient.addColorStop(0.48, '#d0edfc');
+  gradient.addColorStop(1, '#b9def6');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(left, top, width, height);
+
+  const icePattern = getIcePattern(ctx);
+  if (icePattern) {
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = icePattern;
+    ctx.fillRect(left, top, width, height);
+    ctx.globalAlpha = 1;
+  }
+
+  // A cool sheen and a few sharp reflected-light blocks sit above the texture.
+  ctx.fillStyle = 'rgba(255,255,255,.12)';
+  for (let x = left + 90; x < WORLD.right - 80; x += 460) {
+    ctx.fillRect(x, top + 22, 28, 5);
+    ctx.fillRect(x + 20, top + 28, 5, 18);
+  }
+
+  // Regulation markings, painted over the generated ice.
+  ctx.fillStyle = 'rgba(238,70,82,.18)';
+  ctx.fillRect(WORLD.centreX - 4, top, 8, height);
+  ctx.fillStyle = 'rgba(47,92,219,.17)';
+  ctx.fillRect(840, top, 9, height);
+  ctx.fillRect(1751, top, 9, height);
+
+  ctx.strokeStyle = '#e94d5a';
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(WORLD.centreX, top); ctx.lineTo(WORLD.centreX, WORLD.bottom); ctx.stroke();
+
+  ctx.strokeStyle = '#466ad8';
+  ctx.lineWidth = 6;
+  [845, 1755].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
+
+  ctx.strokeStyle = 'rgba(236,79,91,.82)';
+  ctx.lineWidth = 5;
+  [GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
+
+  // Centre circle and a simple pixel-style crossed-sticks crest.
+  ctx.strokeStyle = 'rgba(56,112,195,.76)';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 146, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(42,77,137,.18)';
+  ctx.fillRect(WORLD.centreX - 84, WORLD.centreY - 8, 168, 16);
+  ctx.fillRect(WORLD.centreX - 8, WORLD.centreY - 84, 16, 168);
+  ctx.fillStyle = 'rgba(235,75,84,.82)';
+  ctx.fillRect(WORLD.centreX - 10, WORLD.centreY - 10, 20, 20);
+  ctx.fillStyle = 'rgba(255,255,255,.7)';
+  ctx.fillRect(WORLD.centreX - 4, WORLD.centreY - 4, 8, 8);
+
+  // Face-off circles are symmetric around the rink centre.
+  const faceoffXs = [520, 2080];
+  const faceoffYs = [GOAL_Y - 260, GOAL_Y + 260];
+  faceoffXs.forEach((x) => {
+    faceoffYs.forEach((y) => {
+      ctx.strokeStyle = 'rgba(49,94,192,.66)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(x, y, 88, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#e64e58'; ctx.fill();
+      ctx.strokeStyle = 'rgba(229,74,83,.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 35, y); ctx.lineTo(x + 35, y); ctx.stroke();
+    });
+  });
+
+  // Goal creases sit on the goal lines and remain a clear, saturated blue.
+  for (const x of [GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X]) {
+    const sign = x < WORLD.centreX ? 1 : -1;
+    ctx.fillStyle = 'rgba(77,145,220,.24)';
+    ctx.beginPath();
+    ctx.moveTo(x + sign * 8, GOAL_Y - 138);
+    ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(55,107,189,.6)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.stroke();
+  }
+  ctx.restore();
+
+  drawNet(ctx, GOAL_LINE_LEFT_X, GOAL_Y, -1);
+  drawNet(ctx, GOAL_LINE_RIGHT_X, GOAL_Y, 1);
+
+  // Pixel-sharp outer kickplate and upper dasher rail around the rounded ends.
+  ctx.strokeStyle = '#f3c43f';
+  ctx.lineWidth = 8;
+  roundRectPath(ctx, left + 2, top + 2, width - 4, height - 4, 66);
+  ctx.stroke();
+  ctx.strokeStyle = '#f5fbff';
+  ctx.lineWidth = 4;
+  roundRectPath(ctx, left - 4, top - 4, width + 8, height + 8, 72);
+  ctx.stroke();
+}
 function drawNet(ctx, x, y, facing) {
   const w = NET_DEPTH; const h = GOAL_HALF * 2;
   ctx.save();
@@ -1026,6 +1186,7 @@ function getSnapshot() {
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
     puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
+    arenaArt: { iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady, worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
     passPreview: (() => { const preview = getPassPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver } : null; })(),
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },

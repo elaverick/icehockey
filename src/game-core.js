@@ -1,6 +1,6 @@
 export const PERIOD_SECONDS = 300;
 export const CLOCK_RATE = 4;
-export const WORLD = Object.freeze({ width: 2600, height: 1300, left: 90, right: 2510, top: 75, bottom: 1225, centreX: 1300, centreY: 650 });
+export const WORLD = Object.freeze({ width: 2600, height: 1680, left: 90, right: 2510, top: 260, bottom: 1420, centreX: 1300, centreY: 840 });
 
 // Leave a proper end-zone behind each goal: nets sit on the goal line rather
 // than against the end boards, so skaters can route behind them.
