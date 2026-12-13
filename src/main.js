@@ -8,6 +8,8 @@ const VIEW = { width: 1280, height: 720 };
 const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORLD.bottom, centreX: WORLD.centreX, centreY: WORLD.centreY };
 const GOAL_Y = WORLD.centreY;
 const GOAL_HALF = GOAL_HALF_WIDTH;
+const PUCK_DRAW_WIDTH = 42;
+const PUCK_DRAW_HEIGHT = 28;
 const TEAMS = [
   { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
   { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
@@ -879,7 +881,7 @@ function drawPuck(ctx) {
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = false;
   if (puckSpriteReady) {
-    ctx.drawImage(puckSprite, Math.round(puck.x - 18), Math.round(puck.y - 12), 36, 24);
+    ctx.drawImage(puckSprite, Math.round(puck.x - PUCK_DRAW_WIDTH / 2), Math.round(puck.y - PUCK_DRAW_HEIGHT / 2), PUCK_DRAW_WIDTH, PUCK_DRAW_HEIGHT);
   } else {
     // A deliberately chunky fallback while the PNG is still loading.
     ctx.fillStyle = '#080b12';
@@ -982,6 +984,9 @@ async function initialisePixi() {
     app.canvas.setAttribute('aria-label', 'Ice hockey rink and players');
     app.canvas.id = 'pixi-game-canvas';
     const texture = PIXI.Texture.from(offscreen);
+    // Preserve hard pixel edges when the logical 1280x720 canvas is fitted to
+    // the responsive playfield. Linear filtering was blurring every sprite.
+    texture.source.scaleMode = 'nearest';
     const display = new PIXI.Sprite(texture);
     display.roundPixels = true;
     app.stage.addChild(display);
@@ -1018,7 +1023,7 @@ function getSnapshot() {
     selectedPlayer: selectedPlayerId,
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
-    puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: 36, renderHeight: 24 },
+    puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
     passPreview: (() => { const preview = getPassPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver } : null; })(),
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
