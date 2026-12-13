@@ -135,7 +135,7 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }, testIn
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
     game.pause();
-    game.setPuck(1750, 650, 0, 0);
+    game.setPuck(1600, 650, 0, 0);
     // Keep simulation frozen but remove only the HTML pause veil for the QA image.
     document.getElementById('pause-overlay').classList.add('hidden');
   });
