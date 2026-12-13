@@ -2,15 +2,34 @@ export const PERIOD_SECONDS = 300;
 export const CLOCK_RATE = 4;
 export const WORLD = Object.freeze({ width: 2600, height: 1300, left: 90, right: 2510, top: 75, bottom: 1225, centreX: 1300, centreY: 650 });
 
+// Leave a proper end-zone behind each goal: nets sit on the goal line rather
+// than against the end boards, so skaters can route behind them.
+export const GOAL_LINE_LEFT_X = WORLD.left + 270;
+export const GOAL_LINE_RIGHT_X = WORLD.right - 270;
+export const GOAL_HALF_WIDTH = 91;
+export const NET_DEPTH = 96;
+
 export function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 export function normalize(x, y) { const length = Math.hypot(x, y); return length > 0.0001 ? { x: x / length, y: y / length } : { x: 0, y: 0 }; }
 export function directionIndex(x, y) { if (Math.abs(x) > Math.abs(y)) return x >= 0 ? 1 : 3; return y >= 0 ? 2 : 0; }
 export function formatClock(seconds) { const safe = Math.max(0, Math.ceil(seconds)); return Math.floor(safe / 60) + ':' + String(safe % 60).padStart(2, '0'); }
 export function shotVelocity(aimX, aimY, power = 1, speed = 680) { const d = normalize(aimX, aimY); const v = speed * clamp(power, 0.4, 1.25); return { x: d.x * v, y: d.y * v }; }
+
+export function isGoalLineCrossing({ oldX, newX, oldY, newY, attackDirection, goalHalfWidth = GOAL_HALF_WIDTH, goalY = WORLD.centreY }) {
+  const lineX = attackDirection > 0 ? GOAL_LINE_RIGHT_X : GOAL_LINE_LEFT_X;
+  const crossedFromIce = attackDirection > 0
+    ? oldX < lineX && newX >= lineX
+    : oldX > lineX && newX <= lineX;
+  if (!crossedFromIce || Math.abs(newX - oldX) < 0.0001) return false;
+  const amount = (lineX - oldX) / (newX - oldX);
+  const crossingY = oldY + (newY - oldY) * amount;
+  return Math.abs(crossingY - goalY) <= goalHalfWidth;
+}
+
 export function isIcingAttempt({ launchX, puckX, attackDirection, crossedRedLine, touchedAfterLaunch }) {
   if (touchedAfterLaunch || !crossedRedLine) return false;
   const launchedFromOwnHalf = attackDirection > 0 ? launchX < WORLD.centreX : launchX > WORLD.centreX;
-  const crossedOpposingGoalLine = attackDirection > 0 ? puckX > WORLD.right - 40 : puckX < WORLD.left + 40;
+  const crossedOpposingGoalLine = attackDirection > 0 ? puckX >= GOAL_LINE_RIGHT_X : puckX <= GOAL_LINE_LEFT_X;
   return launchedFromOwnHalf && crossedOpposingGoalLine;
 }
 export function resolveBoardBounce(position, velocity, min, max, restitution = 0.72) {
