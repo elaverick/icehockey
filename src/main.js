@@ -9,7 +9,7 @@ const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORL
 const GOAL_Y = WORLD.centreY;
 const GOAL_HALF = GOAL_HALF_WIDTH;
 const PUCK_DRAW_WIDTH = 22;
-const PUCK_DRAW_HEIGHT = 18;
+const PUCK_DRAW_HEIGHT = 22;
 const TEAMS = [
   { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
   { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
