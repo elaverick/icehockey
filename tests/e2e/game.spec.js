@@ -109,6 +109,7 @@ test('skaters can move into the end-zone behind the goal line', async ({ page })
 test('aim guidance is hidden until held; passing stays white and snaps green to a teammate', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
     game.setControlledPlayerPosition(1000, 840);
@@ -142,6 +143,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
 test('the shared action control aims while held, shoots with possession and checks without it', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
   await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
   await page.keyboard.down('x');
   await page.waitForTimeout(100);
