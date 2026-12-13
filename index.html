@@ -37,6 +37,47 @@
           <strong id="callout-title">LET'S PLAY HOCKEY!</strong>
           <span id="callout-subtitle">The puck is down. You're up.</span>
         </div>
+        <div class="faceoff-overlay hidden" id="faceoff-overlay" data-phase="active" aria-live="polite">
+          <div class="faceoff-stage">
+            <div class="faceoff-lens" role="img" aria-label="Close-up of the Portland and Oslo centres facing off over the puck">
+              <div class="faceoff-outer-ring"></div>
+              <div class="faceoff-centre-line"></div>
+              <div class="faceoff-inner-ring"></div>
+              <img class="faceoff-players" src="./assets/faceoff-players.png" alt="">
+              <svg class="faceoff-sticks" viewBox="0 0 600 600" aria-hidden="true">
+                <g class="faceoff-stick faceoff-stick-left">
+                  <path d="M247 252 L304 389" stroke="#111a29" stroke-width="17" stroke-linecap="round"/>
+                  <path d="M247 252 L304 389" stroke="#bda77f" stroke-width="7" stroke-linecap="round"/>
+                  <path d="M289 382 Q310 392 332 379 L338 392 Q315 410 286 398 Z" fill="#111a29"/>
+                  <path d="M294 385 Q312 391 329 382" fill="none" stroke="#d6c49d" stroke-width="4"/>
+                </g>
+                <g class="faceoff-stick faceoff-stick-right">
+                  <path d="M353 252 L296 389" stroke="#111a29" stroke-width="17" stroke-linecap="round"/>
+                  <path d="M353 252 L296 389" stroke="#bda77f" stroke-width="7" stroke-linecap="round"/>
+                  <path d="M311 382 Q290 392 268 379 L262 392 Q285 410 314 398 Z" fill="#111a29"/>
+                  <path d="M306 385 Q288 391 271 382" fill="none" stroke="#d6c49d" stroke-width="4"/>
+                </g>
+              </svg>
+              <div class="faceoff-puck" aria-hidden="true"></div>
+              <div class="faceoff-puck-glint" aria-hidden="true"></div>
+            </div>
+            <div class="faceoff-score-line">
+              <span class="faceoff-clock" id="faceoff-timer">3.0s</span>
+              <strong id="faceoff-prompt">FACEOFF — MASH TO WIN</strong>
+            </div>
+            <div class="faceoff-meter-wrap">
+              <div class="faceoff-team-labels"><span>PORTLAND PIONEERS</span><span>OSLO ICEBREAKERS</span></div>
+              <div class="faceoff-meter" id="faceoff-meter" role="meter" aria-label="Face-off advantage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="Evenly contested">
+                <div class="faceoff-meter-home"></div>
+                <div class="faceoff-meter-away"></div>
+                <div class="faceoff-progress-fill" id="faceoff-progress-fill" data-team="home"></div>
+                <div class="faceoff-meter-centre"></div>
+                <div class="faceoff-marker" id="faceoff-marker"></div>
+              </div>
+            </div>
+            <p class="faceoff-hint" id="faceoff-hint">MASH SPACE OR ENTER</p>
+          </div>
+        </div>
         <div class="pause-overlay hidden" id="pause-overlay">
           <div class="overlay-card"><span class="overlay-kicker">TIME OUT</span><h1>PAUSED</h1><p>Catch your breath, coach.</p><button id="resume-button" class="primary-button" type="button">BACK TO THE ICE</button></div>
         </div>
