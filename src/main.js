@@ -79,6 +79,7 @@ let calloutTimer = 3.8;
 let faceoffCountdown = 1.1;
 let manualSelectTimer = 0;
 let checkCooldown = 0;
+let successfulChecks = 0;
 let intermissionTimer = 0;
 let previousState = 'live';
 let lastSelected = null;
@@ -430,6 +431,7 @@ function attemptCheck(actor) {
   const carrying = puck.owner === target.id;
   const puckNearby = distance(puck, target) < 65;
   if (carrying || puckNearby) {
+    successfulChecks += 1;
     puck.owner = null;
     puck.x = target.x;
     puck.y = target.y;
@@ -1235,7 +1237,8 @@ function getSnapshot() {
     players: teams.map((team) => team.players.filter((p) => p.active).length),
     selectedPlayer: selectedPlayerId,
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
-    puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam },
+    puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam, lastShotType: puck.lastShot?.type ?? null },
+    successfulChecks,
     puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
     arenaArt: { iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady, worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
@@ -1260,6 +1263,8 @@ window.__ICE_HOCKEY__ = {
   setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
   setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
   setPlayerPosition: (id, x, y) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; } },
+  setControlledPlayerId: (id) => { const p = findPlayer(id); if (p && p.team === 0 && !p.goalie) { selectedPlayerId = p.id; manualSelectTimer = 2.5; } },
+  setPuckOwner: (id) => { const p = findPlayer(id); if (p && p.active && !p.goalie) { puck.owner = p.id; puck.x = p.x; puck.y = p.y; puck.vx = 0; puck.vy = 0; puck.lastTouchTeam = p.team; puck.lastShot = null; p.aiCooldown = 1000; } },
   setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }
 };

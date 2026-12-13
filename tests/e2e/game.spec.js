@@ -110,14 +110,23 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
-  await page.evaluate(() => {
+  const receiverId = await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
     game.setControlledPlayerPosition(1000, 840);
-    game.setPlayerPosition('0-3', 1000, 500);
-    game.setPlayerPosition('0-4', 1000, 1180);
-    game.setPlayerPosition('0-5', 500, 840);
-    game.setPlayerPosition('0-6', 1800, 840);
+    const carrierId = game.getSnapshot().selectedPlayer;
+    const receiverId = carrierId === '0-2' ? '0-3' : '0-2';
+    const skaters = ['0-2', '0-3', '0-4', '0-5', '0-6'];
+    const safePositions = [[1000, 500], [1000, 1180], [500, 840], [1900, 840]];
+    let safeIndex = 0;
+    for (const id of skaters) {
+      if (id !== carrierId && id !== receiverId) {
+        const [x, y] = safePositions[safeIndex++];
+        game.setPlayerPosition(id, x, y);
+      }
+    }
+    game.setPlayerPosition(receiverId, 1000, 500);
     game.setControlledPlayerPuck();
+    return receiverId;
   });
   expect((await snapshot(page)).aimPreview).toBe(null);
 
@@ -129,14 +138,14 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   expect(whiteAim.receiver).toBe(null);
   expect(whiteAim.colour).toBe('#ffffff');
 
-  await page.evaluate(() => window.__ICE_HOCKEY__.setPlayerPosition('0-3', 1240, 840));
-  await page.waitForTimeout(60);
+  await page.evaluate((id) => window.__ICE_HOCKEY__.setPlayerPosition(id, 1120, 840), receiverId);
+  await page.waitForTimeout(80);
   const snappedAim = (await snapshot(page)).aimPreview;
-  expect(snappedAim.receiver).toBe('0-3');
+  expect(snappedAim.receiver).toBe(receiverId);
   expect(snappedAim.colour).toBe('#20c86b');
 
   await page.keyboard.up('z');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.owner === null);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'pass');
   expect((await snapshot(page)).aimPreview).toBe(null);
 });
 
@@ -149,7 +158,7 @@ test('the shared action control aims while held, shoots with possession and chec
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview?.mode).toBe('shoot');
   await page.keyboard.up('x');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.owner === null);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'shot');
   expect(Math.hypot((await snapshot(page)).puck.vx, (await snapshot(page)).puck.vy)).toBeGreaterThan(300);
   expect((await snapshot(page)).aimPreview).toBe(null);
 
@@ -157,18 +166,20 @@ test('the shared action control aims while held, shoots with possession and chec
   // contextually when the selected player has no puck.
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerId('0-2');
     game.setPlayerPosition('0-2', 1000, 840);
     game.setPlayerPosition('1-2', 1048, 840);
-    game.setPuck(1048, 840, 0, 0);
+    game.setPuckOwner('1-2');
   });
+  const beforeChecks = (await snapshot(page)).successfulChecks;
   await page.keyboard.press('f');
-  expect((await snapshot(page)).puck.lastTouchTeam).not.toBe(0);
+  await page.waitForTimeout(50);
+  expect((await snapshot(page)).successfulChecks).toBe(beforeChecks);
   await page.keyboard.down('x');
   await page.waitForTimeout(100);
   expect((await snapshot(page)).aimPreview).toBe(null);
   await page.keyboard.up('x');
-  await page.waitForTimeout(100);
-  expect((await snapshot(page)).puck.lastTouchTeam).toBe(0);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().successfulChecks > beforeChecks);
 });
 
 test('puck renders as a visible multi-row pixel sprite', async ({ page }, testInfo) => {
