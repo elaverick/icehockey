@@ -825,7 +825,7 @@ function drawRink(ctx) {
 
   const icePattern = getIcePattern(ctx);
   if (icePattern) {
-    ctx.globalAlpha = 0.46;
+    ctx.globalAlpha = 0.8;
     ctx.fillStyle = icePattern;
     ctx.fillRect(left, top, width, height);
     ctx.globalAlpha = 1;
