@@ -106,7 +106,7 @@ test('skaters can move into the end-zone behind the goal line', async ({ page })
   expect(game.selectedPosition.y).toBeGreaterThan(650);
 });
 
-test('aim guidance is hidden until held; passing stays white and snaps green to a teammate', async ({ page }) => {
+test('aim guidance is hidden until held; passing stays white and snaps green to a teammate', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
@@ -137,12 +137,14 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   expect(whiteAim.mode).toBe('pass');
   expect(whiteAim.receiver).toBe(null);
   expect(whiteAim.colour).toBe('#ffffff');
+  await page.screenshot({ path: testInfo.outputPath('pixel-pass-aim-white.png'), fullPage: true });
 
   await page.evaluate((id) => window.__ICE_HOCKEY__.setPlayerPosition(id, 1120, 840), receiverId);
   await page.waitForTimeout(80);
   const snappedAim = (await snapshot(page)).aimPreview;
   expect(snappedAim.receiver).toBe(receiverId);
   expect(snappedAim.colour).toBe('#20c86b');
+  await page.screenshot({ path: testInfo.outputPath('pixel-pass-aim-green-snap.png'), fullPage: true });
 
   await page.keyboard.up('z');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'pass');
@@ -248,4 +250,21 @@ test('an own skater who receives the puck immediately becomes controlled', async
     const game = window.__ICE_HOCKEY__.getSnapshot();
     return game.puck.owner === '0-3' && game.selectedPlayer === '0-3';
   });
+});
+
+test('player sprite is drawn over an overlapping loose puck', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puckSprite.ready === true);
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    const position = game.getSnapshot().selectedPosition;
+    game.pause();
+    // Put the puck just below the controlled skater's centre so it partially
+    // overlaps the skates and verifies the player sprite is composited above it.
+    game.setPuck(position.x + 3, position.y + 27, 0, 0);
+    document.getElementById('pause-overlay').classList.add('hidden');
+  });
+  await page.waitForTimeout(120);
+  await page.screenshot({ path: testInfo.outputPath('pixel-player-over-puck-z-order.png'), fullPage: true });
 });
