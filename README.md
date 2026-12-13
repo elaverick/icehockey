@@ -10,7 +10,7 @@ No build or installation step is required. Run the included Node static server:
 
 Open http://localhost:4173.
 
-PixiJS 8.23.0 is loaded from jsDelivr. The player sprite sheet and puck are pixel-art assets stored locally in assets/players.png and assets/puck.png. If the PixiJS CDN is unavailable, the local Canvas2D renderer keeps the game playable.
+PixiJS 8.23.0 is loaded from jsDelivr. The 8-direction player sprite atlas and puck are pixel-art assets stored locally in assets/players.png and assets/puck.png. The player atlas includes alternating skating strides, shooting, checking, hit-reaction and knockdown poses for both teams. If the PixiJS CDN is unavailable, the local Canvas2D renderer keeps the game playable.
 
 ## Arena art
 

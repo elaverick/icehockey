@@ -15,13 +15,14 @@ test('clock formatting clamps and pads values', () => {
   assert.equal(formatClock(-10), '0:00');
 });
 
-test('direction vectors normalise and map to the four sprite facings', () => {
+test('direction vectors normalise and map to eight clockwise sprite facings', () => {
   assert.deepEqual(normalize(3, 4), { x: 0.6, y: 0.8 });
   assert.deepEqual(normalize(0, 0), { x: 0, y: 0 });
-  assert.equal(directionIndex(1, 0), 1);
-  assert.equal(directionIndex(0, 1), 2);
-  assert.equal(directionIndex(-1, 0), 3);
-  assert.equal(directionIndex(0, -1), 0);
+  assert.deepEqual([
+    directionIndex(0, -1), directionIndex(1, -1), directionIndex(1, 0), directionIndex(1, 1),
+    directionIndex(0, 1), directionIndex(-1, 1), directionIndex(-1, 0), directionIndex(-1, -1)
+  ], [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(directionIndex(0, 0), 0);
 });
 
 test('shot power is clamped and the puck moves in the intended aim direction', () => {

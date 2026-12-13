@@ -104,8 +104,15 @@ function player(teamIndex, number, role, x, y, goalie = false) {
     id: `${teamIndex}-${number}`, team: teamIndex, number, role, goalie,
     x, y, vx: 0, vy: 0, aimX: teamIndex === 0 ? 1 : -1, aimY: 0,
     active: true, inPenaltyBox: false, aiCooldown: Math.random() * 0.8,
-    checkWindup: 0, animation: Math.random() * 6, facing: teamIndex === 0 ? 1 : 3
+    checkWindup: 0, animation: Math.random() * 6,
+    facing: teamIndex === 0 ? 2 : 6,
+    animationState: 'skate', animationTimer: 0
   };
+}
+
+function setPlayerAnimationState(p, animationState, duration) {
+  p.animationState = animationState;
+  p.animationTimer = duration;
 }
 
 function setupTeams() {
@@ -399,6 +406,7 @@ function shootPuck(actor) {
   if (puck.owner !== actor.id) return;
   const direction = normalize(actor.aimX, actor.aimY);
   const velocity = shotVelocity(direction.x, direction.y, 1.05, 760);
+  setPlayerAnimationState(actor, 'shoot', 0.34);
   releasePuck(actor, velocity, 'shot');
   playSfx('shot');
   actor.aiCooldown = 0.55;
@@ -408,6 +416,7 @@ function passPuck(actor) {
   if (puck.owner !== actor.id) return;
   const direction = normalize(actor.aimX, actor.aimY);
   const velocity = shotVelocity(direction.x, direction.y, 0.94, 560);
+  setPlayerAnimationState(actor, 'shoot', 0.28);
   releasePuck(actor, velocity, 'pass');
   playSfx('pass');
 }
@@ -428,10 +437,12 @@ function attemptCheck(actor) {
   const opponents = teams[otherTeam(actor.team)].players.filter((p) => p.active && !p.goalie);
   const target = opponents.sort((a, b) => distance(actor, a) - distance(actor, b))[0];
   if (!target || distance(actor, target) > 82) return;
+  setPlayerAnimationState(actor, 'check', 0.34);
   const carrying = puck.owner === target.id;
   const puckNearby = distance(puck, target) < 65;
   if (carrying || puckNearby) {
     successfulChecks += 1;
+    setPlayerAnimationState(target, 'hit', 0.22);
     puck.owner = null;
     puck.x = target.x;
     puck.y = target.y;
@@ -507,6 +518,29 @@ function updatePlayers(dt, input) {
 
   for (const p of allPlayers()) {
     if (p.goalie || !p.active) continue;
+
+    if (p.animationTimer > 0) {
+      p.animationTimer = Math.max(0, p.animationTimer - dt);
+      if (p.animationTimer === 0) {
+        if (p.animationState === 'hit') {
+          setPlayerAnimationState(p, 'knockedDown', 0.72);
+        } else {
+          setPlayerAnimationState(p, 'skate', 0);
+        }
+      }
+    }
+
+    const immobilised = p.animationState === 'hit' || p.animationState === 'knockedDown';
+    if (immobilised) {
+      p.vx *= Math.exp(-3.6 * dt);
+      p.vy *= Math.exp(-3.6 * dt);
+      p.x = clamp(p.x + p.vx * dt, ICE.left + 75, ICE.right - 75);
+      p.y = clamp(p.y + p.vy * dt, ICE.top + 75, ICE.bottom - 75);
+      p.animation += dt * Math.hypot(p.vx, p.vy) / 60;
+      p.aiCooldown = Math.max(0, p.aiCooldown - dt);
+      continue;
+    }
+
     const manuallyControlled = p.id === selected.id;
     const movement = manuallyControlled ? input.move : p.testFrozen ? { x: 0, y: 0 } : chooseAIBehaviour(p);
     if (movement.x || movement.y) { p.aimX = movement.x; p.aimY = movement.y; p.facing = directionIndex(movement.x, movement.y); }
@@ -519,7 +553,7 @@ function updatePlayers(dt, input) {
     p.y += p.vy * dt;
     p.x = clamp(p.x, ICE.left + 75, ICE.right - 75);
     p.y = clamp(p.y, ICE.top + 75, ICE.bottom - 75);
-    p.animation += dt * (Math.hypot(p.vx, p.vy) > 12 ? 9 : 2);
+    p.animation += dt * Math.hypot(p.vx, p.vy) / 60;
     p.aiCooldown = Math.max(0, p.aiCooldown - dt);
   }
   resolvePlayerCollisions();
@@ -1060,31 +1094,58 @@ function drawPassReceiverHighlight(ctx) {
   drawPixelRing(ctx, receiver.x, receiver.y + 17, '#20c86b', 32, 3);
 }
 
+function playerSpriteRow(p) {
+  const teamOffset = p.team * 6;
+  if (p.animationState === 'shoot') return teamOffset + 2;
+  if (p.animationState === 'check') return teamOffset + 3;
+  if (p.animationState === 'hit') return teamOffset + 4;
+  if (p.animationState === 'knockedDown') return teamOffset + 5;
+  return teamOffset + (Math.hypot(p.vx, p.vy) > 12 ? Math.floor(p.animation) % 2 : 0);
+}
+
 function drawPlayer(ctx, p) {
   if (!p.active) return;
   const selected = p.id === selectedPlayerId;
-  const speed = Math.hypot(p.vx, p.vy);
-  const row = p.team === 0 ? (speed > 65 ? 1 : 0) : (speed > 65 ? 3 : 2);
-  const col = p.facing;
-  const cellWidth = 32; const cellHeight = 31.5;
+  const cellWidth = 24;
+  const cellHeight = 24;
+  const column = p.facing;
+  const row = playerSpriteRow(p);
   ctx.save();
-  // Small ground shadow and selection reticle.
-  ctx.fillStyle = 'rgba(16,50,70,.22)'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y + 18, p.goalie ? 40 : 32, 15, 0, 0, Math.PI * 2); ctx.fill();
+
+  // The atlas contains two skating strides plus stick-action and impact poses.
+  ctx.fillStyle = 'rgba(16,50,70,.22)';
+  ctx.beginPath();
+  ctx.ellipse(p.x + 5, p.y + 18, p.goalie ? 40 : 32, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
   if (selected) drawPixelRing(ctx, p.x, p.y + 18, '#ffdf64', 22, 4);
   if (spritesReady) {
-    const sx = col * cellWidth;
+    const sx = column * cellWidth;
     const sy = row * cellHeight;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(spriteSheet, sx, sy, cellWidth, cellHeight, p.x - 43, p.y - 54, 86, 84);
   } else {
-    const team = teams[p.team]; ctx.fillStyle = team.primary; ctx.beginPath(); ctx.ellipse(p.x, p.y, 23, 31, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = team.secondary; ctx.beginPath(); ctx.arc(p.x, p.y - 5, 15, 0, Math.PI * 2); ctx.fill();
+    const team = teams[p.team];
+    ctx.fillStyle = team.primary;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 23, 31, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = team.secondary;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 5, 15, 0, Math.PI * 2);
+    ctx.fill();
   }
   if (p.goalie) {
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y + 10, 39, Math.PI * 0.08, Math.PI * 0.92); ctx.stroke();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + 10, 39, Math.PI * 0.08, Math.PI * 0.92);
+    ctx.stroke();
   }
   if (selected) {
-    ctx.fillStyle = '#fff4c1'; ctx.font = '900 14px Arial'; ctx.textAlign = 'center'; ctx.fillText('▼', p.x, p.y - 48);
+    ctx.fillStyle = '#fff4c1';
+    ctx.font = '900 14px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('▼', p.x, p.y - 48);
   }
   ctx.restore();
 }
@@ -1252,6 +1313,9 @@ function getSnapshot() {
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam, lastShotType: puck.lastShot?.type ?? null },
     successfulChecks,
+    playerSprites: allPlayers().map((p) => ({
+      id: p.id, facing: p.facing, state: p.animationState, row: playerSpriteRow(p), column: p.facing
+    })),
     puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
     arenaArt: { iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady, worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
@@ -1278,6 +1342,7 @@ window.__ICE_HOCKEY__ = {
   setPlayerPosition: (id, x, y, freeze = false) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; p.testFrozen = freeze; } },
   setControlledPlayerId: (id) => { const p = findPlayer(id); if (p && p.team === 0 && !p.goalie) { selectedPlayerId = p.id; manualSelectTimer = 2.5; } },
   setPuckOwner: (id) => { const p = findPlayer(id); if (p && p.active && !p.goalie) { puck.owner = p.id; puck.x = p.x; puck.y = p.y; puck.vx = 0; puck.vy = 0; puck.lastTouchTeam = p.team; puck.lastShot = null; p.aiCooldown = 1000; } },
+  setCheckCooldown: (seconds = 0) => { checkCooldown = Math.max(0, seconds); },
   setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }
 };

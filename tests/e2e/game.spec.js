@@ -163,7 +163,11 @@ test('the shared action control aims while held, shoots with possession and chec
   expect((await snapshot(page)).aimPreview?.mode).toBe('shoot');
   await page.keyboard.up('x');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puck.lastShotType === 'shot');
-  expect(Math.hypot((await snapshot(page)).puck.vx, (await snapshot(page)).puck.vy)).toBeGreaterThan(0);
+  const afterShot = await snapshot(page);
+  const shotSprite = afterShot.playerSprites.find((p) => p.id === afterShot.selectedPlayer);
+  expect(shotSprite.state).toBe('shoot');
+  expect(shotSprite.row).toBe(2);
+  expect(Math.hypot(afterShot.puck.vx, afterShot.puck.vy)).toBeGreaterThan(0);
   expect((await snapshot(page)).aimPreview).toBe(null);
 
   // The old dedicated F check key is intentionally inert. X now checks
@@ -174,6 +178,7 @@ test('the shared action control aims while held, shoots with possession and chec
     game.setPlayerPosition('0-2', 1000, 840);
     game.setPlayerPosition('1-2', 1048, 840, true);
     game.setPuckOwner('1-2');
+    game.setCheckCooldown(0);
   });
   expect((await snapshot(page)).puck.owner).toBe('1-2');
   const beforeChecks = (await snapshot(page)).successfulChecks;
@@ -185,6 +190,11 @@ test('the shared action control aims while held, shoots with possession and chec
   expect((await snapshot(page)).aimPreview).toBe(null);
   await page.keyboard.up('x');
   await page.waitForFunction((count) => window.__ICE_HOCKEY__.getSnapshot().successfulChecks > count, beforeChecks);
+  const checkedSprites = (await snapshot(page)).playerSprites;
+  expect(checkedSprites.find((p) => p.id === '0-2').state).toBe('check');
+  expect(checkedSprites.find((p) => p.id === '1-2').state).toBe('hit');
+  await page.waitForTimeout(260);
+  expect((await snapshot(page)).playerSprites.find((p) => p.id === '1-2').state).toBe('knockedDown');
 });
 
 test('puck renders as a visible multi-row pixel sprite', async ({ page }, testInfo) => {

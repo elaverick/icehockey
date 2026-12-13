@@ -11,7 +11,11 @@ export const NET_DEPTH = 96;
 
 export function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 export function normalize(x, y) { const length = Math.hypot(x, y); return length > 0.0001 ? { x: x / length, y: y / length } : { x: 0, y: 0 }; }
-export function directionIndex(x, y) { if (Math.abs(x) > Math.abs(y)) return x >= 0 ? 1 : 3; return y >= 0 ? 2 : 0; }
+export function directionIndex(x, y) {
+  if (Math.hypot(x, y) < 0.0001) return 0;
+  // Atlas columns: N, NE, E, SE, S, SW, W, NW.
+  return ((Math.round((Math.atan2(y, x) + Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
+}
 export function formatClock(seconds) { const safe = Math.max(0, Math.ceil(seconds)); return Math.floor(safe / 60) + ':' + String(safe % 60).padStart(2, '0'); }
 export function shotVelocity(aimX, aimY, power = 1, speed = 680) { const d = normalize(aimX, aimY); const v = speed * clamp(power, 0.4, 1.25); return { x: d.x * v, y: d.y * v }; }
 
