@@ -800,14 +800,17 @@ function drawRink(ctx) {
   drawCrowdBand(ctx, WORLD.height - CROWD_HEIGHT, true);
   drawGlassBand(ctx, CROWD_HEIGHT);
   drawGlassBand(ctx, WORLD.height - CROWD_HEIGHT - GLASS_HEIGHT);
-  drawBoardBand(ctx, CROWD_HEIGHT + GLASS_HEIGHT, false);
-  drawBoardBand(ctx, WORLD.height - CROWD_HEIGHT - GLASS_HEIGHT - BOARD_HEIGHT, true);
 
-  // Deep outer boards and rounded end caps.
+  // Deep outer boards and rounded end caps form the backing for the fascia.
   roundRect(ctx, left - 22, top - 22, width + 44, height + 44, 88, '#11294d');
   roundRect(ctx, left - 13, top - 13, width + 26, height + 26, 80, '#e8f4fb');
   roundRect(ctx, left - 5, top - 5, width + 10, height + 10, 74, '#2d4f82');
   roundRect(ctx, left, top, width, height, 70, '#d7ecfa');
+
+  // Place the board fascia on top of the rounded base, with the kickplate
+  // aligned to the ice on both sides of the rink.
+  drawBoardBand(ctx, CROWD_HEIGHT + GLASS_HEIGHT, false);
+  drawBoardBand(ctx, WORLD.height - CROWD_HEIGHT - GLASS_HEIGHT - BOARD_HEIGHT, true);
 
   ctx.save();
   roundRectPath(ctx, left + 5, top + 5, width - 10, height - 10, 65);

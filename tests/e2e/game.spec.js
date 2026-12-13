@@ -142,3 +142,31 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }, testIn
   await page.waitForTimeout(3800);
   await page.screenshot({ path: testInfo.outputPath('puck-pixel-visual-check.png'), fullPage: true });
 });
+
+test('generated ice, crowd and sideboard layers load and render at the rink edge', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForFunction(() => {
+    const art = window.__ICE_HOCKEY__?.getSnapshot().arenaArt;
+    return art?.iceReady && art?.crowdReady && art?.boardsReady;
+  });
+  const art = (await snapshot(page)).arenaArt;
+  expect(art.worldHeight).toBe(1680);
+  expect(art.rinkTop).toBe(260);
+  expect(art.rinkBottom).toBe(1420);
+
+  // Move the puck to the upper dasher so the scrolling camera brings the
+  // generated crowd, plexiglass and advertising fascia into the viewport.
+  await page.evaluate(() => window.__ICE_HOCKEY__.setPuck(1300, 340, 0, 0));
+  await page.waitForTimeout(1300);
+  const camera = (await snapshot(page)).camera;
+  expect(camera.y).toBeLessThan(500);
+
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.pause();
+    document.getElementById('pause-overlay').classList.add('hidden');
+  });
+  await page.waitForTimeout(3800);
+  await page.screenshot({ path: testInfo.outputPath('pixel-arena-crowd-sideboards.png'), fullPage: true });
+});

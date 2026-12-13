@@ -12,6 +12,15 @@ Open http://localhost:4173.
 
 PixiJS 8.23.0 is loaded from jsDelivr. The player sprite sheet and puck are pixel-art assets stored locally in assets/players.png and assets/puck.png. If the PixiJS CDN is unavailable, the local Canvas2D renderer keeps the game playable.
 
+## Arena art
+
+The rink uses a generated, repeatable pixel-art ice-scuff tile, plus spectator and advertising-board strips derived from the arena concept artwork. These are rendered as separate world-space layers: crowd seating behind translucent glass, a sponsor fascia with a yellow kickplate facing the ice, and the textured playing surface. The arena geometry gives the camera physical space to reveal those layers as play moves towards the boards.
+
+Files are stored in `assets/arena/`:
+- `ice-tile.png` — repeating ice surface texture.
+- `crowd-strip.png` — packed spectator seating strip.
+- `boards-strip.png` — rink advertising fascia.
+
 ## Match format
 
 - Portland Pioneers (red and cream) vs Oslo Icebreakers (blue and gold).

@@ -81,3 +81,11 @@ test('movement acceleration is responsive, capped and damped when released', () 
   const drifting = accelerate({ x: 100, y: 0 }, { x: 0, y: 0 }, 250, 1000, 3, 0.1);
   assert.ok(drifting.x < 100 && drifting.x > 0);
 });
+
+test('arena world has symmetric space for crowd, glass and dasher boards', () => {
+  assert.equal(WORLD.height, 1680);
+  assert.equal(WORLD.top, 260);
+  assert.equal(WORLD.bottom, 1420);
+  assert.equal(WORLD.centreY, 840);
+  assert.equal(WORLD.top, WORLD.height - WORLD.bottom);
+});
