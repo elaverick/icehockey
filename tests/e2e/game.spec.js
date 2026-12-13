@@ -27,6 +27,8 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await startGame(page, false);
   await expect(page.locator('#faceoff-overlay')).toBeVisible();
   await page.waitForFunction(() => document.querySelector('.faceoff-players')?.naturalWidth > 0);
+  const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
+  expect(spriteSize).toEqual({ width: 192, height: 92 });
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
   expect(opening.faceoff.phase).toBe('active');
