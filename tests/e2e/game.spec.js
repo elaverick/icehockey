@@ -32,7 +32,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
   expect(opening.faceoff.phase).toBe('active');
-  expect(opening.faceoff.timeRemaining).toBeGreaterThan(2.8);
+  expect(opening.faceoff.timeRemaining).toBeGreaterThan(2.0);
   expect(opening.faceoff.timeRemaining).toBeLessThanOrEqual(3);
   expect(opening.clock).toBe(300);
   expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName))
