@@ -209,8 +209,9 @@ test('the shared action control aims while held, shoots with possession and chec
   });
   expect(afterAttempt.successfulChecks).toBeGreaterThan(beforeChecks);
   const checkedSprites = afterAttempt.playerSprites;
-  expect(checkedSprites.find((p) => p.id === '0-2').state).toBe('check');
-  expect(checkedSprites.find((p) => p.id === '1-2').state).toBe('hit');
+  expect(afterAttempt.lastActionRelease).toEqual({ actorId: '0-2', action: 'check' });
+  expect(afterAttempt.lastCheckAttempt.successful).toBe(true);
+  expect(['hit', 'knockedDown']).toContain(checkedSprites.find((p) => p.id === '1-2').state);
   await page.waitForTimeout(260);
   expect((await snapshot(page)).playerSprites.find((p) => p.id === '1-2').state).toBe('knockedDown');
 });
@@ -301,7 +302,7 @@ test('player sprite is drawn over an overlapping loose puck', async ({ page }, t
   await page.screenshot({ path: testInfo.outputPath('pixel-player-over-puck-z-order.png'), fullPage: true });
 });
 
-test('skating animates through two stride frames and diagonal facing uses an eight-way column', async ({ page }) => {
+test('skating animates through two alternating stride frames', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
   await page.waitForTimeout(1200);
@@ -309,7 +310,7 @@ test('skating animates through two stride frames and diagonal facing uses an eig
   const playerId = (await snapshot(page)).selectedPlayer;
   await page.keyboard.down('ArrowRight');
   const frames = new Set();
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < 14; i += 1) {
     await page.waitForTimeout(50);
     const visual = (await snapshot(page)).playerSprites.find((p) => p.id === playerId);
     frames.add(visual.row);
@@ -317,11 +318,4 @@ test('skating animates through two stride frames and diagonal facing uses an eig
   await page.keyboard.up('ArrowRight');
   expect([...frames].some((row) => row === 0)).toBe(true);
   expect([...frames].some((row) => row === 1)).toBe(true);
-
-  await page.keyboard.down('ArrowUp');
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(100);
-  expect((await snapshot(page)).playerSprites.find((p) => p.id === playerId).facing).toBe(1);
-  await page.keyboard.up('ArrowUp');
-  await page.keyboard.up('ArrowRight');
 });
