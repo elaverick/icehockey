@@ -2,9 +2,15 @@ import { test, expect } from '@playwright/test';
 
 const snapshot = (page) => page.evaluate(() => window.__ICE_HOCKEY__?.getSnapshot());
 
+async function startGame(page, skipOpeningFaceoff = true) {
+  await startGame(page);
+  if (skipOpeningFaceoff) {
+    await page.evaluate(() => window.__ICE_HOCKEY__.skipFaceoffForTest(0));
+  }
+}
+
 test('boots a complete game with both six-player teams on the ice', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page, false);
   await expect(page.locator('#home-score')).toHaveText('0');
   await expect(page.locator('#away-score')).toHaveText('0');
   const game = await snapshot(page);
@@ -16,9 +22,72 @@ test('boots a complete game with both six-player teams on the ice', async ({ pag
   await page.screenshot({ path: testInfo.outputPath('ice-hockey-opening.png'), fullPage: true });
 });
 
+test('face-off mini-game shows the close-up, animated sticks and live team meter', async ({ page }, testInfo) => {
+  await startGame(page, false);
+  await expect(page.locator('#faceoff-overlay')).toBeVisible();
+  await page.waitForFunction(() => document.querySelector('.faceoff-players')?.naturalWidth > 0);
+  const opening = await snapshot(page);
+  expect(opening.faceoff.active).toBe(true);
+  expect(opening.faceoff.phase).toBe('active');
+  expect(opening.faceoff.timeRemaining).toBeGreaterThan(2.8);
+  expect(opening.faceoff.timeRemaining).toBeLessThanOrEqual(3);
+  expect(opening.clock).toBe(300);
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName))
+    .toBe('faceoff-stick-left');
+  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName))
+    .toBe('faceoff-stick-right');
+
+  await page.keyboard.press(' ');
+  await page.keyboard.press('Enter');
+  const pushed = await snapshot(page);
+  expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
+  expect(pushed.faceoff.progress).toBeGreaterThan(0.2);
+  expect(pushed.faceoff.homeWinProbability).toBeGreaterThan(0.5);
+  expect(pushed.clock).toBe(300);
+  await page.screenshot({ path: testInfo.outputPath('faceoff-mini-game.png'), fullPage: true });
+});
+
+test('face-off ends immediately when Portland drives the marker to the far edge', async ({ page }) => {
+  await startGame(page, false);
+  await page.evaluate(() => window.__ICE_HOCKEY__.setFaceoffProgress(0.93));
+  await page.keyboard.press(' ');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result');
+  const result = await snapshot(page);
+  expect(result.faceoff.winnerTeam).toBe(0);
+  expect(result.faceoff.progress).toBe(1);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.active === false);
+  expect((await snapshot(page)).puck.owner).toMatch(/^0-/);
+});
+
+test('face-off ends immediately when Oslo pushes the marker to the far edge', async ({ page }) => {
+  await startGame(page, false);
+  await page.evaluate(() => window.__ICE_HOCKEY__.setFaceoffProgress(-0.99));
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result');
+  const result = await snapshot(page);
+  expect(result.faceoff.winnerTeam).toBe(1);
+  expect(result.faceoff.progress).toBe(-1);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.active === false);
+  expect((await snapshot(page)).puck.owner).toMatch(/^1-/);
+});
+
+test('face-off resolves on its three-second limit and awards the puck', async ({ page }) => {
+  await startGame(page, false);
+  const started = Date.now();
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result', { timeout: 5000 });
+  const elapsed = Date.now() - started;
+  const result = await snapshot(page);
+  expect(elapsed).toBeGreaterThanOrEqual(2700);
+  expect(elapsed).toBeLessThan(4300);
+  expect(result.faceoff.timeRemaining).toBe(0);
+  expect(result.faceoff.homeWinProbability).toBeLessThan(0.5);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.active === false);
+  const live = await snapshot(page);
+  expect(live.puck.owner).not.toBe(null);
+  expect(live.clock).toBe(300);
+});
+
 test('keyboard movement, puck possession, passing and shooting are wired', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForTimeout(1200);
   const before = await snapshot(page);
   await page.keyboard.down('ArrowRight');
@@ -45,8 +114,7 @@ test('keyboard movement, puck possession, passing and shooting are wired', async
 });
 
 test('scoreboard, compressed match clock and pause/resume work', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForTimeout(1800);
   const before = await snapshot(page);
   expect(before.clock).toBeLessThan(300);
@@ -67,8 +135,7 @@ test('scoreboard, compressed match clock and pause/resume work', async ({ page }
 });
 
 test('Enter cycles skaters by live puck distance and face-off reset preserves full teams', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForTimeout(1200);
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
@@ -94,8 +161,7 @@ test('Enter cycles skaters by live puck distance and face-off reset preserves fu
 });
 
 test('period transitions switch ends and restart with a fresh five-minute clock', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.evaluate(() => window.__ICE_HOCKEY__.simulatePeriodEnd());
   await page.waitForTimeout(3900);
   const next = await snapshot(page);
@@ -106,8 +172,7 @@ test('period transitions switch ends and restart with a fresh five-minute clock'
 });
 
 test('skaters can move into the end-zone behind the goal line', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
     const line = game.getSnapshot().goalLines.left;
@@ -122,8 +187,7 @@ test('skaters can move into the end-zone behind the goal line', async ({ page })
 });
 
 test('aim guidance is hidden until held; passing stays white and snaps green to a teammate', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
   const receiverId = await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
@@ -169,8 +233,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
 });
 
 test('the shared action control aims while held, shoots with possession and checks without it', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
   await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPuck());
   const shooterId = (await snapshot(page)).selectedPlayer;
@@ -234,8 +297,7 @@ test('the shared action control aims while held, shoots with possession and chec
 });
 
 test('puck renders as a visible multi-row pixel sprite', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puckSprite.ready === true);
   const visual = (await snapshot(page)).puckSprite;
   expect(visual.sourceWidth).toBe(26);
@@ -259,8 +321,7 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }, testIn
 });
 
 test('generated ice, crowd and sideboard layers load and render at the rink edge', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForFunction(() => {
     const art = window.__ICE_HOCKEY__?.getSnapshot().arenaArt;
     return art?.iceReady && art?.crowdReady && art?.boardsReady;
@@ -287,8 +348,7 @@ test('generated ice, crowd and sideboard layers load and render at the rink edge
 });
 
 test('an own skater who receives the puck immediately becomes controlled', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
     game.setControlledPlayerPosition(1000, 840);
@@ -302,8 +362,7 @@ test('an own skater who receives the puck immediately becomes controlled', async
 });
 
 test('player sprite is drawn over an overlapping loose puck', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puckSprite.ready === true);
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
@@ -320,8 +379,7 @@ test('player sprite is drawn over an overlapping loose puck', async ({ page }, t
 });
 
 test('skating animates through two alternating stride frames', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await startGame(page);
   await page.waitForTimeout(1200);
   await page.evaluate(() => window.__ICE_HOCKEY__.setControlledPlayerPosition(1000, 840));
   const playerId = (await snapshot(page)).selectedPlayer;
