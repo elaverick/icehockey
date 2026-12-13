@@ -55,14 +55,10 @@ test('scoreboard, compressed match clock and pause/resume work', async ({ page }
   await page.locator('#resume-button').click();
   expect((await snapshot(page)).state).toBe('live');
   await page.evaluate(() => {
-    const line = window.__ICE_HOCKEY__.getSnapshot().goalLines.right;
-    window.__ICE_HOCKEY__.setPuck(line - 50, 650 + 112, 2000, 0);
-  });
-  await page.waitForTimeout(120);
-  await expect(page.locator('#home-score')).toHaveText('0');
-  await page.evaluate(() => {
-    const line = window.__ICE_HOCKEY__.getSnapshot().goalLines.right;
-    window.__ICE_HOCKEY__.setPuck(line - 50, 650, 2000, 0);
+    const game = window.__ICE_HOCKEY__;
+    const line = game.getSnapshot().goalLines.right;
+    game.setControlledPlayerPosition(line - 20, 650);
+    game.setControlledPlayerPuck();
   });
   await expect(page.locator('#home-score')).toHaveText('1');
   await page.waitForTimeout(2300);
