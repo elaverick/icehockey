@@ -1256,7 +1256,7 @@ window.__ICE_HOCKEY__ = {
   simulateGoal: (teamIndex = 0) => scoreGoal(clamp(teamIndex, 0, 1)),
   simulatePeriodEnd: () => { faceoffCountdown = 0; gameSeconds = 0; updatePeriodClock(0); },
   check: () => attemptCheck(controlledPlayer()),
-  setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastShot = null; },
+  setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastTouchTeam = null; puck.lastShot = null; },
   setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
   setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
   setPlayerPosition: (id, x, y) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; } },
