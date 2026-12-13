@@ -137,6 +137,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   expect(whiteAim.mode).toBe('pass');
   expect(whiteAim.receiver).toBe(null);
   expect(whiteAim.colour).toBe('#ffffff');
+  await page.evaluate(() => document.getElementById('center-callout').classList.add('fade'));
   await page.screenshot({ path: testInfo.outputPath('pixel-pass-aim-white.png'), fullPage: true });
 
   await page.evaluate((id) => window.__ICE_HOCKEY__.setPlayerPosition(id, 1120, 840), receiverId);
@@ -264,6 +265,7 @@ test('player sprite is drawn over an overlapping loose puck', async ({ page }, t
     // overlaps the skates and verifies the player sprite is composited above it.
     game.setPuck(position.x + 3, position.y + 27, 0, 0);
     document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('center-callout').classList.add('fade');
   });
   await page.waitForTimeout(120);
   await page.screenshot({ path: testInfo.outputPath('pixel-player-over-puck-z-order.png'), fullPage: true });
