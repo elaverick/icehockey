@@ -508,7 +508,7 @@ function updatePlayers(dt, input) {
   for (const p of allPlayers()) {
     if (p.goalie || !p.active) continue;
     const manuallyControlled = p.id === selected.id;
-    const movement = manuallyControlled ? input.move : chooseAIBehaviour(p);
+    const movement = manuallyControlled ? input.move : p.testFrozen ? { x: 0, y: 0 } : chooseAIBehaviour(p);
     if (movement.x || movement.y) { p.aimX = movement.x; p.aimY = movement.y; p.facing = directionIndex(movement.x, movement.y); }
     const maxSpeed = manuallyControlled ? 425 : 360;
     const rate = manuallyControlled ? 1080 : 810;
@@ -1262,7 +1262,7 @@ window.__ICE_HOCKEY__ = {
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastTouchTeam = null; puck.lastShot = null; },
   setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
   setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
-  setPlayerPosition: (id, x, y) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; } },
+  setPlayerPosition: (id, x, y, freeze = false) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; p.testFrozen = freeze; } },
   setControlledPlayerId: (id) => { const p = findPlayer(id); if (p && p.team === 0 && !p.goalie) { selectedPlayerId = p.id; manualSelectTimer = 2.5; } },
   setPuckOwner: (id) => { const p = findPlayer(id); if (p && p.active && !p.goalie) { puck.owner = p.id; puck.x = p.x; puck.y = p.y; puck.vx = 0; puck.vy = 0; puck.lastTouchTeam = p.team; puck.lastShot = null; p.aiCooldown = 1000; } },
   setPuckImageLoaded: () => puckSpriteReady,

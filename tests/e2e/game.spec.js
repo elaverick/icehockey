@@ -140,7 +140,7 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   await page.evaluate(() => document.getElementById('center-callout').classList.add('fade'));
   await page.screenshot({ path: testInfo.outputPath('pixel-pass-aim-white.png'), fullPage: true });
 
-  await page.evaluate((id) => window.__ICE_HOCKEY__.setPlayerPosition(id, 1120, 840), receiverId);
+  await page.evaluate((id) => window.__ICE_HOCKEY__.setPlayerPosition(id, 1120, 840, true), receiverId);
   await page.waitForTimeout(80);
   const snappedAim = (await snapshot(page)).aimPreview;
   expect(snappedAim.receiver).toBe(receiverId);
