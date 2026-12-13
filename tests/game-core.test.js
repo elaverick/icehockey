@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PERIOD_SECONDS, CLOCK_RATE, WORLD, normalize, directionIndex, formatClock, shotVelocity, isIcingAttempt, resolveBoardBounce, accelerate } from '../src/game-core.js';
+import { PERIOD_SECONDS, CLOCK_RATE, WORLD, GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X, GOAL_HALF_WIDTH, normalize, directionIndex, formatClock, shotVelocity, isGoalLineCrossing, isIcingAttempt, resolveBoardBounce, accelerate } from '../src/game-core.js';
 
 test('five-minute periods use the compressed clock', () => {
   assert.equal(PERIOD_SECONDS, 300);
@@ -33,11 +33,38 @@ test('shot power is clamped and the puck moves in the intended aim direction', (
 });
 
 test('icing requires a defensive-zone dump across the red line and goal line untouched', () => {
-  const attempt = { launchX: 650, puckX: WORLD.right - 20, attackDirection: 1, crossedRedLine: true, touchedAfterLaunch: false };
+  const attempt = { launchX: 650, puckX: GOAL_LINE_RIGHT_X + 20, attackDirection: 1, crossedRedLine: true, touchedAfterLaunch: false };
   assert.equal(isIcingAttempt(attempt), true);
   assert.equal(isIcingAttempt({ ...attempt, touchedAfterLaunch: true }), false);
   assert.equal(isIcingAttempt({ ...attempt, crossedRedLine: false }), false);
   assert.equal(isIcingAttempt({ ...attempt, launchX: 1500 }), false);
+});
+
+test('goal lines are set inside the end boards, leaving usable space behind each net', () => {
+  assert.equal(GOAL_LINE_LEFT_X, WORLD.left + 270);
+  assert.equal(GOAL_LINE_RIGHT_X, WORLD.right - 270);
+  assert.ok(GOAL_LINE_LEFT_X - WORLD.left > 200);
+  assert.ok(WORLD.right - GOAL_LINE_RIGHT_X > 200);
+});
+
+test('a goal only counts when the puck crosses the correct goal line between the posts', () => {
+  assert.equal(isGoalLineCrossing({
+    oldX: GOAL_LINE_RIGHT_X - 12, newX: GOAL_LINE_RIGHT_X + 12,
+    oldY: WORLD.centreY, newY: WORLD.centreY + 8, attackDirection: 1
+  }), true);
+  assert.equal(isGoalLineCrossing({
+    oldX: GOAL_LINE_LEFT_X + 12, newX: GOAL_LINE_LEFT_X - 12,
+    oldY: WORLD.centreY, newY: WORLD.centreY - 8, attackDirection: -1
+  }), true);
+  assert.equal(isGoalLineCrossing({
+    oldX: GOAL_LINE_RIGHT_X - 12, newX: GOAL_LINE_RIGHT_X + 12,
+    oldY: WORLD.centreY + GOAL_HALF_WIDTH + 20,
+    newY: WORLD.centreY + GOAL_HALF_WIDTH + 20, attackDirection: 1
+  }), false);
+  assert.equal(isGoalLineCrossing({
+    oldX: GOAL_LINE_RIGHT_X + 12, newX: GOAL_LINE_RIGHT_X - 12,
+    oldY: WORLD.centreY, newY: WORLD.centreY, attackDirection: 1
+  }), false);
 });
 
 test('board bounces reverse velocity with arcade restitution', () => {
