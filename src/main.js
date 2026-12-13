@@ -1,7 +1,8 @@
 import {
   PERIOD_SECONDS, CLOCK_RATE, WORLD, GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X, GOAL_HALF_WIDTH, NET_DEPTH,
   clamp, normalize, directionIndex, formatClock, shotVelocity, isGoalLineCrossing,
-  isIcingAttempt, resolveBoardBounce, accelerate
+  isIcingAttempt, resolveBoardBounce, accelerate,
+  FACEOFF_DURATION_SECONDS, updateFaceoffAdvantage, faceoffWinProbability, resolveFaceoffWinner
 } from './game-core.js';
 
 const VIEW = { width: 1280, height: 720 };
@@ -31,7 +32,11 @@ const ui = {
   pauseOverlay: $('pause-overlay'), periodOverlay: $('period-overlay'), callout: $('center-callout'),
   calloutTitle: $('callout-title'), calloutSubtitle: $('callout-subtitle'), toast: $('toast'),
   intermissionKicker: $('intermission-kicker'), intermissionTitle: $('intermission-title'),
-  intermissionSubtitle: $('intermission-subtitle')
+  intermissionSubtitle: $('intermission-subtitle'),
+  faceoffOverlay: $('faceoff-overlay'), faceoffTimer: $('faceoff-timer'),
+  faceoffPrompt: $('faceoff-prompt'), faceoffHint: $('faceoff-hint'),
+  faceoffMeter: $('faceoff-meter'), faceoffFill: $('faceoff-progress-fill'),
+  faceoffMarker: $('faceoff-marker')
 };
 
 const canvas = $('game-canvas');
@@ -79,7 +84,11 @@ let lastFrame = performance.now();
 let hudAccumulator = 0;
 let toastTimer = 0;
 let calloutTimer = 3.8;
-let faceoffCountdown = 1.1;
+let faceoffCountdown = 0;
+const faceoff = {
+  active: false, phase: 'idle', timeRemaining: 0, progress: 0,
+  taps: 0, winnerTeam: null, resultTimer: 0
+};
 let manualSelectTimer = 0;
 let checkCooldown = 0;
 let successfulChecks = 0;
@@ -184,12 +193,107 @@ function resetPuck() {
 function resetFaceoff(celebrate = false) {
   setupTeams();
   resetPuck();
-  faceoffCountdown = celebrate ? 0.85 : 0.65;
+  faceoff.active = true;
+  faceoff.phase = 'active';
+  faceoff.timeRemaining = FACEOFF_DURATION_SECONDS;
+  faceoff.progress = 0;
+  faceoff.taps = 0;
+  faceoff.winnerTeam = null;
+  faceoff.resultTimer = 0;
+  faceoffCountdown = FACEOFF_DURATION_SECONDS;
+  camera.x = WORLD.centreX;
+  camera.y = WORLD.centreY;
+  ui.faceoffOverlay.classList.remove('hidden');
+  ui.faceoffOverlay.dataset.phase = 'active';
+  ui.callout.classList.add('fade');
+  syncFaceoffUI();
   if (celebrate) {
-    flashCallout(goalBanner || 'GOAL!', 'Back to centre ice!', 2.0);
     goalFlash = 1.6;
     makeGoalParticles(WORLD.centreX, WORLD.centreY);
   }
+}
+
+function syncFaceoffUI() {
+  const progress = clamp(faceoff.progress, -1, 1);
+  const marker = 50 + progress * 48;
+  ui.faceoffMarker.style.left = `${marker}%`;
+  ui.faceoffFill.style.left = progress < 0 ? `${50 + progress * 50}%` : '50%';
+  ui.faceoffFill.style.width = `${Math.abs(progress) * 50}%`;
+  ui.faceoffFill.dataset.team = progress < 0 ? 'away' : 'home';
+  ui.faceoffMeter.setAttribute('aria-valuenow', String(Math.round((progress + 1) * 50)));
+  ui.faceoffMeter.setAttribute('aria-valuetext',
+    progress > 0.02 ? `Portland pushing ${Math.round(progress * 100)} percent` :
+    progress < -0.02 ? `Oslo pushing ${Math.round(-progress * 100)} percent` : 'Evenly contested');
+  ui.faceoffTimer.textContent = faceoff.phase === 'active'
+    ? `${Math.max(0, faceoff.timeRemaining).toFixed(1)}s`
+    : 'DRAW';
+  if (faceoff.phase === 'result' && faceoff.winnerTeam !== null) {
+    ui.faceoffPrompt.textContent = faceoff.winnerTeam === 0 ? 'PIONEERS WIN THE DRAW!' : 'ICEBREAKERS WIN THE DRAW!';
+    ui.faceoffHint.textContent = 'PUCK DROP...';
+  } else {
+    ui.faceoffPrompt.textContent = 'FACEOFF — MASH TO WIN';
+    ui.faceoffHint.textContent = 'MASH SPACE OR ENTER';
+  }
+  ui.faceoffOverlay.dataset.phase = faceoff.phase;
+}
+
+function finishFaceoff() {
+  if (!faceoff.active || faceoff.phase !== 'active') return;
+  faceoff.winnerTeam = resolveFaceoffWinner(faceoff.progress);
+  faceoff.phase = 'result';
+  faceoff.resultTimer = 0.72;
+  faceoffCountdown = 0;
+  syncFaceoffUI();
+}
+
+function completeFaceoff() {
+  const winnerIndex = faceoff.winnerTeam ?? 0;
+  const winner = teams[winnerIndex];
+  const centre = winner.players.find((p) => p.role === 'C' && p.active) ?? winner.players.find((p) => !p.goalie && p.active);
+  if (centre) {
+    const opponentCentre = teams[otherTeam(winnerIndex)].players.find((p) => p.role === 'C' && p.active);
+    centre.x = WORLD.centreX - winner.direction * 28;
+    centre.y = WORLD.centreY;
+    centre.vx = 0; centre.vy = 0;
+    centre.aimX = winner.direction; centre.aimY = 0;
+    if (opponentCentre) {
+      opponentCentre.x = WORLD.centreX + winner.direction * 28;
+      opponentCentre.y = WORLD.centreY;
+      opponentCentre.vx = 0; opponentCentre.vy = 0;
+      opponentCentre.aimX = -winner.direction; opponentCentre.aimY = 0;
+    }
+    puck.owner = centre.id;
+    puck.x = centre.x + centre.aimX * 34;
+    puck.y = centre.y;
+    puck.vx = 0; puck.vy = 0;
+    puck.lastTouchTeam = winnerIndex;
+    puck.lastShot = null;
+    if (winnerIndex === 0) selectedPlayerId = centre.id;
+  }
+  manualSelectionCycleActive = false;
+  manualSelectTimer = 1.25;
+  faceoff.active = false;
+  faceoff.phase = 'idle';
+  faceoffCountdown = 0;
+  ui.faceoffOverlay.classList.add('hidden');
+  ui.callout.classList.add('fade');
+  showRulesMessage(winnerIndex === 0 ? 'FACEOFF WON' : 'FACEOFF LOST');
+  syncHud(true);
+}
+
+function updateFaceoff(dt, input) {
+  if (faceoff.phase === 'active') {
+    const pressedForDraw = Boolean(input.actionPressed || input.contextualPressed);
+    if (pressedForDraw) faceoff.taps += 1;
+    faceoff.progress = updateFaceoffAdvantage(faceoff.progress, dt, pressedForDraw);
+    faceoff.timeRemaining = Math.max(0, faceoff.timeRemaining - dt);
+    faceoffCountdown = faceoff.timeRemaining;
+    if (faceoff.progress >= 1 || faceoff.progress <= -1 || faceoff.timeRemaining <= 0) finishFaceoff();
+  } else if (faceoff.phase === 'result') {
+    faceoff.resultTimer = Math.max(0, faceoff.resultTimer - dt);
+    if (faceoff.resultTimer <= 0) completeFaceoff();
+  }
+  syncFaceoffUI();
 }
 
 function makeGoalParticles(x, y) {
@@ -202,11 +306,6 @@ function makeGoalParticles(x, y) {
 }
 
 function updatePeriodClock(dt) {
-  if (faceoffCountdown > 0) {
-    faceoffCountdown = Math.max(0, faceoffCountdown - dt);
-    if (faceoffCountdown === 0) showRulesMessage('PLAY ON');
-    return;
-  }
   gameSeconds = Math.max(0, gameSeconds - dt * CLOCK_RATE);
   if (gameSeconds <= 0) {
     if (period < 3) {
@@ -368,6 +467,7 @@ function readInput() {
   let gamepadContextualHeld = false;
   let gamepadContextualPressed = false;
   let gamepadActionHeld = false;
+  let gamepadActionPressed = false;
   let pause = pressed.has('Escape');
   const gamepad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
   if (gamepad) {
@@ -382,6 +482,7 @@ function readInput() {
     gamepadContextualHeld = Boolean(buttonStates[0] || buttonStates[3]);
     gamepadContextualPressed = buttonPressed(0) || buttonPressed(3);
     gamepadActionHeld = Boolean(buttonStates[2] || buttonStates[7]);
+    gamepadActionPressed = buttonPressed(2) || buttonPressed(7);
     pause ||= buttonPressed(9);
     lastGamepadButtons = buttonStates;
   } else {
@@ -396,14 +497,16 @@ function readInput() {
     (contextualInputMode === null && puck.owner === selectedPlayerId)
   );
   const actionHeld = keys.has(' ') || gamepadActionHeld;
+  const actionPressed = pressed.has(' ') || gamepadActionPressed || (actionHeld && !previousActionHeld);
   const actionReleased = previousActionHeld && !actionHeld;
   previousContextualHeld = contextualHeld;
   previousActionHeld = actionHeld;
-  return { move, passHeld, contextualPressed, contextualReleased, actionHeld, actionReleased, pause };
+  return { move, passHeld, contextualPressed, contextualReleased, actionHeld, actionPressed, actionReleased, pause };
 }
 
 function handleActionInput(input) {
   if (input.pause) { togglePause(); return; }
+  if (faceoff.active) return;
 
   if (input.contextualPressed && state === 'live') {
     const active = controlledPlayer();
@@ -814,6 +917,14 @@ function update(dt) {
       if (gameSeconds <= 0 && period < 3) startNextPeriod();
       else if (gameSeconds > 0) resumeAfterGoal();
     }
+    return;
+  }
+  if (faceoff.active) {
+    const faceoffDt = Math.min(dt, 0.05);
+    updateFaceoff(faceoffDt, input);
+    updateParticles(faceoffDt);
+    hudAccumulator += faceoffDt;
+    if (hudAccumulator > 0.08) { syncHud(); hudAccumulator = 0; }
     return;
   }
 
@@ -1297,10 +1408,17 @@ function syncHud(force = false) {
   if (state === 'paused') ui.status.textContent = 'PAUSED';
   else if (state === 'complete') ui.status.textContent = 'FINAL';
   else if (state === 'intermission') ui.status.textContent = activeRulesMessage || 'INTERMISSION';
-  else if (faceoffCountdown > 0) ui.status.textContent = 'FACEOFF';
+  else if (faceoff.active) ui.status.textContent = faceoff.phase === 'result' ? 'FACEOFF RESULT' : 'FACEOFF';
   else ui.status.textContent = activeRulesMessage || 'LIVE';
-  if (state === 'live' && !['GOAL!', 'ICING', 'PENALTY', 'SHOT ON GOAL', 'PASS'].includes(activeRulesMessage)) ui.status.textContent = 'LIVE';
-  if (state === 'live') ui.bottomStatus.textContent = `PERIOD ${period} · ${teams[0].penaltyTime > 0 ? 'PIONEERS PK' : teams[1].penaltyTime > 0 ? 'PIONEERS PP' : 'PUCK DROP IN PROGRESS'}`;
+  if (faceoff.active && state === 'live') {
+    ui.status.textContent = faceoff.phase === 'result' ? 'FACEOFF RESULT' : 'FACEOFF';
+    ui.bottomStatus.textContent = faceoff.phase === 'result'
+      ? (faceoff.winnerTeam === 0 ? 'PIONEERS WIN THE DRAW' : 'ICEBREAKERS WIN THE DRAW')
+      : 'FACEOFF · MASH SPACE OR ENTER';
+  } else {
+    if (state === 'live' && !['GOAL!', 'ICING', 'PENALTY', 'SHOT ON GOAL', 'PASS'].includes(activeRulesMessage)) ui.status.textContent = 'LIVE';
+    if (state === 'live') ui.bottomStatus.textContent = `PERIOD ${period} · ${teams[0].penaltyTime > 0 ? 'PIONEERS PK' : teams[1].penaltyTime > 0 ? 'PIONEERS PP' : 'PUCK DROP IN PROGRESS'}`;
+  }
 }
 
 function togglePause() {
@@ -1389,6 +1507,13 @@ async function initialisePixi() {
 function getSnapshot() {
   return {
     state, period, clock: Math.ceil(gameSeconds), formattedClock: formatClock(gameSeconds),
+    faceoff: {
+      active: faceoff.active, phase: faceoff.phase,
+      timeRemaining: Number(faceoff.timeRemaining.toFixed(3)),
+      progress: Number(faceoff.progress.toFixed(3)), taps: faceoff.taps,
+      winnerTeam: faceoff.winnerTeam,
+      homeWinProbability: Number(faceoffWinProbability(faceoff.progress).toFixed(3))
+    },
     score: teams.map((team) => team.score),
     players: teams.map((team) => team.players.filter((p) => p.active).length),
     selectedPlayer: selectedPlayerId,
@@ -1426,6 +1551,11 @@ window.__ICE_HOCKEY__ = {
   simulatePeriodEnd: () => { faceoffCountdown = 0; gameSeconds = 0; updatePeriodClock(0); },
   check: () => attemptCheck(controlledPlayer()),
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastTouchTeam = null; puck.lastShot = null; },
+  setFaceoffProgress: (progress) => { faceoff.progress = clamp(progress, -1, 1); syncFaceoffUI(); },
+  skipFaceoffForTest: (winnerTeam = 0) => {
+    faceoff.active = true; faceoff.phase = 'result'; faceoff.winnerTeam = clamp(winnerTeam, 0, 1);
+    faceoff.resultTimer = 0; completeFaceoff();
+  },
   setControlledPlayerPuck: () => { const p = controlledPlayer(); selectedPlayerId = p.id; manualSelectionCycleActive = false; puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
   setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
   setPlayerPosition: (id, x, y, freeze = false) => { const p = findPlayer(id); if (p) { p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; p.testFrozen = freeze; } },
@@ -1437,8 +1567,7 @@ window.__ICE_HOCKEY__ = {
 };
 
 async function boot() {
-  setupTeams();
-  resetPuck();
+  resetFaceoff(false);
   syncHud(true);
   await initialisePixi();
   function frame(timestamp) {
