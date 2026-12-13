@@ -118,7 +118,7 @@ test('directional pass preview appears while carrying the puck and clears on rel
   expect((await snapshot(page)).passPreview).toBe(null);
 });
 
-test('puck renders as a visible multi-row pixel sprite', async ({ page }) => {
+test('puck renders as a visible multi-row pixel sprite', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().puckSprite.ready === true);
@@ -128,4 +128,13 @@ test('puck renders as a visible multi-row pixel sprite', async ({ page }) => {
   expect(visual.renderWidth).toBe(36);
   expect(visual.renderHeight).toBe(24);
   expect(visual.renderHeight).toBeGreaterThan(visual.sourceHeight);
+  // Freeze the game, put the puck in unobstructed ice, and capture it after
+  // the opening callout has faded so the screenshot is useful for visual QA.
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.pause();
+    game.setPuck(1750, 650, 0, 0);
+  });
+  await page.waitForTimeout(3800);
+  await page.screenshot({ path: testInfo.outputPath('puck-pixel-visual-check.png'), fullPage: true });
 });
