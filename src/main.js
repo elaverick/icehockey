@@ -934,7 +934,7 @@ window.__ICE_HOCKEY__ = {
   pass: () => passPuck(controlledPlayer()),
   cyclePlayer: () => selectPlayer(true),
   simulateGoal: (teamIndex = 0) => scoreGoal(clamp(teamIndex, 0, 1)),
-  simulatePeriodEnd: () => { gameSeconds = 0; updatePeriodClock(0); },
+  simulatePeriodEnd: () => { faceoffCountdown = 0; gameSeconds = 0; updatePeriodClock(0); },
   check: () => attemptCheck(controlledPlayer()),
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastShot = null; },
   setControlledPlayerPuck: () => { const p = controlledPlayer(); puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
