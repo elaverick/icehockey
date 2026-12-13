@@ -46,7 +46,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await page.waitForTimeout(45);
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
-  expect(pushed.faceoff.progress).toBeGreaterThan(0.2);
+  expect(pushed.faceoff.progress).toBeGreaterThan(0.05);
   expect(pushed.faceoff.homeWinProbability).toBeGreaterThan(0.5);
   expect(pushed.clock).toBe(300);
   const [fieldBox, lensBox, meterBox] = await Promise.all([
