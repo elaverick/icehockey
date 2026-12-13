@@ -964,7 +964,7 @@ window.__ICE_HOCKEY__ = {
   check: () => attemptCheck(controlledPlayer()),
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastShot = null; },
   setControlledPlayerPuck: () => { const p = controlledPlayer(); puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
-  setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; },
+  setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; manualSelectTimer = 2.5; },
   setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }
 };
