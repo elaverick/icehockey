@@ -868,22 +868,27 @@ function drawPlayer(ctx, p) {
 }
 
 function drawPuck(ctx) {
-  // Small flattened disk; the generated sprite keeps its natural 1.73:1 shape.
+  // Compact, chunky puck sprite. The logical viewport is 1:1 with rink units,
+  // so 36x24 keeps the silhouette clearly visible instead of collapsing to a line.
   for (const trail of puck.trail) {
-    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.42;
+    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.36;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = '#263448';
-    ctx.fillRect(Math.round(trail.x) - 2, Math.round(trail.y) - 1, 4, 2);
+    ctx.fillRect(Math.round(trail.x) - 3, Math.round(trail.y) - 2, 6, 3);
   }
   ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = false;
   if (puckSpriteReady) {
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(puckSprite, Math.round(puck.x - 12), Math.round(puck.y - 7), 24, 14);
+    ctx.drawImage(puckSprite, Math.round(puck.x - 18), Math.round(puck.y - 12), 36, 24);
   } else {
-    ctx.fillStyle = '#101a24';
-    ctx.fillRect(Math.round(puck.x) - 6, Math.round(puck.y) - 3, 12, 6);
-    ctx.fillStyle = '#a5acb7';
-    ctx.fillRect(Math.round(puck.x) - 3, Math.round(puck.y) - 2, 4, 1);
+    // A deliberately chunky fallback while the PNG is still loading.
+    ctx.fillStyle = '#080b12';
+    ctx.fillRect(Math.round(puck.x) - 18, Math.round(puck.y) - 7, 36, 14);
+    ctx.fillRect(Math.round(puck.x) - 13, Math.round(puck.y) - 10, 26, 3);
+    ctx.fillStyle = '#41495b';
+    ctx.fillRect(Math.round(puck.x) - 14, Math.round(puck.y) - 7, 28, 5);
+    ctx.fillStyle = '#9ba9bd';
+    ctx.fillRect(Math.round(puck.x) - 10, Math.round(puck.y) - 6, 5, 2);
   }
 }
 
@@ -1013,6 +1018,7 @@ function getSnapshot() {
     selectedPlayer: selectedPlayerId,
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
+    puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: 36, renderHeight: 24 },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
     passPreview: (() => { const preview = getPassPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver } : null; })(),
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
