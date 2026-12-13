@@ -49,6 +49,14 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(pushed.faceoff.progress).toBeGreaterThan(0.2);
   expect(pushed.faceoff.homeWinProbability).toBeGreaterThan(0.5);
   expect(pushed.clock).toBe(300);
+  const [fieldBox, lensBox, meterBox] = await Promise.all([
+    page.locator('#playfield').boundingBox(),
+    page.locator('.faceoff-lens').boundingBox(),
+    page.locator('#faceoff-meter').boundingBox()
+  ]);
+  expect(lensBox.y).toBeGreaterThanOrEqual(fieldBox.y);
+  expect(lensBox.y + lensBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
+  expect(meterBox.y + meterBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
   await page.screenshot({ path: testInfo.outputPath('faceoff-mini-game.png'), fullPage: true });
 });
 
