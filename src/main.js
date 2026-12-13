@@ -1,14 +1,13 @@
 import {
-  PERIOD_SECONDS, CLOCK_RATE, WORLD, clamp, normalize, directionIndex,
-  formatClock, shotVelocity, isIcingAttempt, resolveBoardBounce, accelerate
+  PERIOD_SECONDS, CLOCK_RATE, WORLD, GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X, GOAL_HALF_WIDTH, NET_DEPTH,
+  clamp, normalize, directionIndex, formatClock, shotVelocity, isGoalLineCrossing,
+  isIcingAttempt, resolveBoardBounce, accelerate
 } from './game-core.js';
 
 const VIEW = { width: 1280, height: 720 };
 const ICE = { left: WORLD.left, right: WORLD.right, top: WORLD.top, bottom: WORLD.bottom, centreX: WORLD.centreX, centreY: WORLD.centreY };
 const GOAL_Y = WORLD.centreY;
-const GOAL_HALF = 91;
-const PLAYER_RADIUS = 29;
-const PUCK_RADIUS = 10;
+const GOAL_HALF = GOAL_HALF_WIDTH;
 const TEAMS = [
   { index: 0, name: 'Portland Pioneers', short: 'PIONEERS', direction: 1, primary: '#e94750', secondary: '#fff1d1', trim: '#b52b45', score: 0, penaltyTime: 0, penaltyPlayer: null },
   { index: 1, name: 'Oslo Icebreakers', short: 'ICEBREAKERS', direction: -1, primary: '#233fb1', secondary: '#ffd15c', trim: '#121f68', score: 0, penaltyTime: 0, penaltyPlayer: null }
@@ -42,6 +41,10 @@ let spriteSheet = new Image();
 spriteSheet.src = './assets/players.png';
 let spritesReady = false;
 spriteSheet.addEventListener('load', () => { spritesReady = true; });
+let puckSprite = new Image();
+puckSprite.src = './assets/puck.png';
+let puckSpriteReady = false;
+puckSprite.addEventListener('load', () => { puckSpriteReady = true; });
 
 const keys = new Set();
 const pressed = new Set();
@@ -85,7 +88,7 @@ function player(teamIndex, number, role, x, y, goalie = false) {
 function setupTeams() {
   for (let teamIndex = 0; teamIndex < 2; teamIndex += 1) {
     const direction = teamIndex === 0 ? homeDirection : -homeDirection;
-    const goalX = direction > 0 ? WORLD.left + 105 : WORLD.right - 105;
+    const goalX = direction > 0 ? GOAL_LINE_LEFT_X : GOAL_LINE_RIGHT_X;
     const goalie = player(teamIndex, 1, 'G', goalX, GOAL_Y, true);
     teams[teamIndex].players = [goalie];
     ROLE_LAYOUT.forEach((slot, index) => {
@@ -102,8 +105,8 @@ function findPlayer(id) { return allPlayers().find((p) => p.id === id); }
 function controlledPlayer() { return findPlayer(selectedPlayerId) ?? teams[0].players[1]; }
 function ownerPlayer() { return puck.owner ? findPlayer(puck.owner) : null; }
 function otherTeam(index) { return index === 0 ? 1 : 0; }
-function attackGoalX(teamIndex) { return teams[teamIndex].direction > 0 ? WORLD.right - 105 : WORLD.left + 105; }
-function ownGoalX(teamIndex) { return teams[teamIndex].direction > 0 ? WORLD.left + 105 : WORLD.right - 105; }
+function attackGoalX(teamIndex) { return teams[teamIndex].direction > 0 ? GOAL_LINE_RIGHT_X : GOAL_LINE_LEFT_X; }
+function ownGoalX(teamIndex) { return teams[teamIndex].direction > 0 ? GOAL_LINE_LEFT_X : GOAL_LINE_RIGHT_X; }
 function ordinal(number) { return number === 1 ? '1ST' : number === 2 ? '2ND' : '3RD'; }
 
 function flashCallout(title, subtitle, duration = 2.2) {
@@ -553,15 +556,19 @@ function updatePuck(dt) {
   const carrier = ownerPlayer();
   if (carrier) {
     const forward = normalize(carrier.aimX, carrier.aimY);
+    const oldX = puck.x; const oldY = puck.y;
     puck.x = carrier.x + forward.x * 33;
     puck.y = carrier.y + forward.y * 25;
     puck.vx = carrier.vx;
     puck.vy = carrier.vy;
     puck.lastTouchTeam = carrier.team;
+    if (isGoalLineCrossing({ oldX, newX: puck.x, oldY, newY: puck.y, attackDirection: teams[carrier.team].direction })) {
+      scoreGoal(carrier.team);
+    }
     return;
   }
 
-  const oldX = puck.x;
+  const oldX = puck.x; const oldY = puck.y;
   puck.x += puck.vx * dt;
   puck.y += puck.vy * dt;
   const friction = Math.exp(-0.56 * dt);
@@ -573,27 +580,29 @@ function updatePuck(dt) {
   const yBounce = resolveBoardBounce(puck.y, puck.vy, ICE.top + 27, ICE.bottom - 27, 0.76);
   puck.y = yBounce.position; puck.vy = yBounce.velocity;
 
-  // The net is an opening in each end board; a shot must pass between the posts.
-  if (puck.x < WORLD.left + 90 || puck.x > WORLD.right - 90) {
-    if (Math.abs(puck.y - GOAL_Y) < GOAL_HALF) {
-      const direction = puck.x > WORLD.centreX ? 1 : -1;
-      if (Math.sign(puck.vx) === direction) {
-        // The goal belongs to the side attacking this end, including on an own-goal deflection.
-        const attacking = teams.find((t) => t.direction === direction)?.index ?? (direction > 0 ? 0 : 1);
-        scoreGoal(attacking);
-        return;
-      }
+  // Goals are awarded at the actual goal line, not at the back boards. Interpolate
+  // the crossing so a fast puck cannot jump over the posts between frames.
+  for (const direction of [1, -1]) {
+    if (isGoalLineCrossing({ oldX, newX: puck.x, oldY, newY: puck.y, attackDirection: direction })) {
+      const scoringTeam = teams.find((team) => team.direction === direction)?.index ?? (direction > 0 ? 0 : 1);
+      scoreGoal(scoringTeam);
+      return;
     }
-    if (puck.lastShot && (puck.x < WORLD.left + 90 || puck.x > WORLD.right - 90)) {
-      const launch = puck.lastShot;
-      if (isIcingAttempt({ launchX: launch.launchX, puckX: puck.x, attackDirection: launch.attackDirection, crossedRedLine: launch.crossedRedLine, touchedAfterLaunch: launch.touchedAfterLaunch })) {
-        callIcing(launch.teamIndex);
-        return;
-      }
-    }
-    const xBounce = resolveBoardBounce(puck.x, puck.vx, ICE.left + 22, ICE.right - 22, 0.7);
-    puck.x = xBounce.position; puck.vx = xBounce.velocity;
   }
+  const crossedRightGoalLine = oldX < GOAL_LINE_RIGHT_X && puck.x >= GOAL_LINE_RIGHT_X;
+  const crossedLeftGoalLine = oldX > GOAL_LINE_LEFT_X && puck.x <= GOAL_LINE_LEFT_X;
+  if (puck.lastShot && (crossedRightGoalLine || crossedLeftGoalLine)) {
+    const launch = puck.lastShot;
+    const crossingX = crossedRightGoalLine ? GOAL_LINE_RIGHT_X : GOAL_LINE_LEFT_X;
+    if (isIcingAttempt({ launchX: launch.launchX, puckX: crossingX, attackDirection: launch.attackDirection, crossedRedLine: launch.crossedRedLine, touchedAfterLaunch: launch.touchedAfterLaunch })) {
+      callIcing(launch.teamIndex);
+      return;
+    }
+  }
+  // End boards are behind the nets. A puck can travel around the back of a goal
+  // and rebound from the actual boards without an artificial collision at the line.
+  const xBounce = resolveBoardBounce(puck.x, puck.vx, ICE.left + 22, ICE.right - 22, 0.7);
+  puck.x = xBounce.position; puck.vx = xBounce.velocity;
 
   const speed = Math.hypot(puck.vx, puck.vy);
   if (speed > 12) {
@@ -698,12 +707,12 @@ function drawRink(ctx) {
     ctx.fillStyle = i % 3 ? '#fff' : '#70c5c0'; ctx.fillRect(x, y, 2 + i % 3, 2);
   }
   ctx.globalAlpha = 1;
-  // Goal lines and blue lines.
+  // Red goal lines sit well inside the end boards, leaving playable ice behind each net.
   ctx.fillStyle = 'rgba(238,70,82,.18)'; ctx.fillRect(WORLD.centreX - 4, top, 8, height);
   ctx.fillStyle = 'rgba(47,92,219,.17)'; ctx.fillRect(840, top, 9, height); ctx.fillRect(1751, top, 9, height);
   ctx.strokeStyle = '#e94d5a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(WORLD.centreX, top); ctx.lineTo(WORLD.centreX, WORLD.bottom); ctx.stroke();
   ctx.strokeStyle = '#466ad8'; ctx.lineWidth = 6; [845, 1755].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
-  ctx.strokeStyle = 'rgba(236,79,91,.7)'; ctx.lineWidth = 5; [180, 2420].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
+  ctx.strokeStyle = 'rgba(236,79,91,.7)'; ctx.lineWidth = 5; [GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, WORLD.bottom); ctx.stroke(); });
   // Centre circle and logo.
   ctx.strokeStyle = 'rgba(56,112,195,.7)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 146, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.arc(WORLD.centreX, WORLD.centreY, 12, 0, Math.PI * 2); ctx.fillStyle = '#e94d5a'; ctx.fill();
@@ -720,16 +729,16 @@ function drawRink(ctx) {
   [WORLD.centreX, 390, 910].forEach((yOrX, i) => {
     if (i === 0) return;
   });
-  // Goal creases.
-  for (const x of [180, 2420]) {
+  // Goal creases are centred on the actual goal lines.
+  for (const x of [GOAL_LINE_LEFT_X, GOAL_LINE_RIGHT_X]) {
     const sign = x < WORLD.centreX ? 1 : -1;
     ctx.fillStyle = 'rgba(77,145,220,.24)'; ctx.beginPath(); ctx.moveTo(x + sign * 8, GOAL_Y - 138); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(55,107,189,.55)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x + sign * 8, GOAL_Y, 138, -Math.PI / 2, Math.PI / 2, sign < 0); ctx.stroke();
   }
   ctx.restore();
-  // Net cages outside the playing surface.
-  drawNet(ctx, WORLD.left + 2, GOAL_Y, -1);
-  drawNet(ctx, WORLD.right - 2, GOAL_Y, 1);
+  // Nets straddle the goal line and extend back into the end-zone, not outside the rink.
+  drawNet(ctx, GOAL_LINE_LEFT_X, GOAL_Y, -1);
+  drawNet(ctx, GOAL_LINE_RIGHT_X, GOAL_Y, 1);
   // Boards and rink sponsor blocks.
   ctx.strokeStyle = '#fdf3da'; ctx.lineWidth = 13; roundRectPath(ctx, left - 3, top - 3, width + 6, height + 6, 74); ctx.stroke();
   ctx.strokeStyle = '#263f66'; ctx.lineWidth = 5; roundRectPath(ctx, left - 17, top - 17, width + 34, height + 34, 83); ctx.stroke();
@@ -739,12 +748,12 @@ function drawRink(ctx) {
 }
 
 function drawNet(ctx, x, y, facing) {
-  const w = 75; const h = GOAL_HALF * 2;
+  const w = NET_DEPTH; const h = GOAL_HALF * 2;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(facing, 1);
-  ctx.fillStyle = '#e7f0ea'; ctx.fillRect(0, -h / 2, w, h);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 9; ctx.strokeRect(0, -h / 2, w, h);
+  ctx.fillStyle = 'rgba(231,240,234,.28)'; ctx.fillRect(0, -h / 2, w, h);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.strokeRect(0, -h / 2, w, h);
   ctx.strokeStyle = 'rgba(45,79,111,.58)'; ctx.lineWidth = 2;
   for (let xx = 8; xx < w; xx += 13) { ctx.beginPath(); ctx.moveTo(xx, -h / 2); ctx.lineTo(xx, h / 2); ctx.stroke(); }
   for (let yy = -h / 2 + 10; yy < h / 2; yy += 13) { ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke(); }
@@ -792,13 +801,23 @@ function drawPlayer(ctx, p) {
 }
 
 function drawPuck(ctx) {
+  // Pixel-square speed trail and a generated, nearest-neighbour puck sprite.
   for (const trail of puck.trail) {
-    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.35;
-    ctx.fillStyle = `rgba(20,34,49,${alpha})`; ctx.beginPath(); ctx.arc(trail.x, trail.y, 6 + alpha * 4, 0, Math.PI * 2); ctx.fill();
+    const alpha = clamp(trail.life / 0.28, 0, 1) * 0.5;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#263448';
+    ctx.fillRect(Math.round(trail.x) - 4, Math.round(trail.y) - 3, 8, 6);
   }
-  ctx.fillStyle = 'rgba(11,28,42,.28)'; ctx.beginPath(); ctx.ellipse(puck.x + 4, puck.y + 8, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#101a24'; ctx.beginPath(); ctx.ellipse(puck.x, puck.y, PUCK_RADIUS + 2, PUCK_RADIUS * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#a5acb7'; ctx.beginPath(); ctx.ellipse(puck.x - 3, puck.y - 3, 4, 2, -0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  if (puckSpriteReady) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(puckSprite, Math.round(puck.x - 18), Math.round(puck.y - 13), 36, 27);
+  } else {
+    ctx.fillStyle = '#101a24';
+    ctx.fillRect(Math.round(puck.x) - 7, Math.round(puck.y) - 4, 14, 8);
+    ctx.fillStyle = '#a5acb7';
+    ctx.fillRect(Math.round(puck.x) - 4, Math.round(puck.y) - 3, 5, 2);
+  }
 }
 
 function drawParticles(ctx) {
@@ -926,6 +945,7 @@ function getSnapshot() {
     selectedPlayer: selectedPlayerId,
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner },
+    goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
     attackDirections: teams.map((team) => team.direction),
     penalties: teams.map((team) => Math.ceil(team.penaltyTime)),
@@ -944,6 +964,8 @@ window.__ICE_HOCKEY__ = {
   check: () => attemptCheck(controlledPlayer()),
   setPuck: (x, y, vx = 0, vy = 0) => { puck.x = x; puck.y = y; puck.vx = vx; puck.vy = vy; puck.owner = null; puck.lastShot = null; },
   setControlledPlayerPuck: () => { const p = controlledPlayer(); puck.x = p.x; puck.y = p.y; puck.owner = p.id; p.aimX = teams[0].direction; p.aimY = 0; },
+  setControlledPlayerPosition: (x, y) => { const p = controlledPlayer(); p.x = clamp(x, ICE.left + 75, ICE.right - 75); p.y = clamp(y, ICE.top + 75, ICE.bottom - 75); p.vx = 0; p.vy = 0; },
+  setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }
 };
 
