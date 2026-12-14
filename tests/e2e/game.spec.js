@@ -76,7 +76,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(preDrop.faceoff.taps).toBe(0);
   expect(preDrop.faceoff.progress).toBe(0);
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left');
+  await expect.poll(() => page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left');
 
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'drop');
   expect(await page.locator('.faceoff-puck').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-puck-drop-in');
