@@ -12,7 +12,7 @@
 .faceoff-outer-ring{width:92%;height:92%}
 .faceoff-inner-ring{width:38%;height:38%;border-color:#f7ffffb0;border-width:2px}
 .faceoff-centre-line{position:absolute;left:50%;top:0;height:100%;width:2px;transform:translateX(-50%);background:#e84e5a4d}
-.faceoff-players{position:absolute;z-index:1;width:112%;height:auto;max-width:none;left:50%;top:50%;transform:translate(-50%,-50%) scaleX(1.16);image-rendering:pixelated;filter:drop-shadow(0 6px 2px #1b39412b)}
+.faceoff-players{position:absolute;z-index:1;width:112%;height:auto;max-width:none;left:50%;top:50%;transform:translate(-50%,-50%) scaleX(1.38);image-rendering:pixelated;filter:drop-shadow(0 6px 2px #1b39412b)}
 .faceoff-stick-image{position:absolute;z-index:2;top:25%;width:44%;height:auto;image-rendering:pixelated;shape-rendering:crispEdges;pointer-events:none;filter:drop-shadow(0 1px 1px #13274488)}
 .faceoff-stick-left{left:8%;transform-origin:12% 21.5%}
 .faceoff-stick-right{left:48%;transform-origin:90% 21.5%}
