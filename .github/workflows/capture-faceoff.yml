@@ -1,0 +1,52 @@
+name: Capture face-off animation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Start game server
+        run: |
+          npm run start > /tmp/ice-hockey-server.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/ice-hockey-server.log
+          exit 1
+      - name: Capture face-off
+        run: node scripts/capture-faceoff.mjs
+      - name: Convert recording to MP4
+        run: |
+          video="$(find artifacts/faceoff-video -name '*.webm' -print -quit)"
+          test -n "$video"
+          ffmpeg -y -i "$video" -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart artifacts/faceoff.mp4
+      - name: Convert recording to GIF
+        run: |
+          ffmpeg -y -i artifacts/faceoff.mp4 -vf "fps=15,scale=960:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3" artifacts/faceoff.gif
+      - name: Upload face-off animation
+        uses: actions/upload-artifact@v5
+        with:
+          name: ice-hockey-faceoff-animation
+          path: |
+            artifacts/faceoff.mp4
+            artifacts/faceoff.gif
+          if-no-files-found: error
+          retention-days: 14
