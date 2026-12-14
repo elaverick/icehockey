@@ -15,7 +15,7 @@
 .faceoff-players{position:absolute;z-index:1;width:112%;height:auto;max-width:none;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;filter:drop-shadow(0 6px 2px #1b39412b)}
 .faceoff-stick-image{position:absolute;z-index:2;top:-13.95%;width:60%;height:auto;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 3px 1px #1b39412b)}
 /* Pivot on the beige blade centre (about 17.5% x / 92.5% y in the 128px sprite), not the shaft. The left stick is mirrored. */
-.faceoff-stick-left{left:.5%;transform-origin:82.5% 92.5%;animation:faceoff-stick-left .28s ease-in-out infinite alternate}
+.faceoff-stick-left{left:.5%;transform:scaleX(-1);transform-origin:82.5% 92.5%;animation:faceoff-stick-left .28s ease-in-out infinite alternate}
 .faceoff-stick-right{left:39.5%;transform-origin:17.5% 92.5%;animation:faceoff-stick-right .28s ease-in-out infinite alternate}
 @keyframes faceoff-stick-left{from{transform:scaleX(-1) rotate(-5deg)}to{transform:scaleX(-1) rotate(5deg)}}
 @keyframes faceoff-stick-right{from{transform:rotate(5deg)}to{transform:rotate(-5deg)}}
