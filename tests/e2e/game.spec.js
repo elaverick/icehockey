@@ -29,7 +29,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await page.waitForFunction(() => { const imgs = [...document.querySelectorAll('.faceoff-players, .faceoff-stick-image')]; return imgs.length === 3 && imgs.every((img) => img.complete && img.naturalWidth > 0); });
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
-  const playerScaleX = await page.locator('.faceoff-players').evaluate((img) => Number(getComputedStyle(img).transform.match(/^matrix\\(([^,]+)/)?.[1]));
+  const playerScaleX = await page.locator('.faceoff-players').evaluate((img) => Number(getComputedStyle(img).transform.split('(')[1].split(',')[0]));
   expect(playerScaleX).toBeCloseTo(1.16, 2);
   const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(stickSpriteSize).toEqual({ width: 160, height: 155 });
