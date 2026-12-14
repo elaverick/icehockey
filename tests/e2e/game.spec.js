@@ -30,33 +30,27 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
   const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
-  expect(stickSpriteSize).toEqual({ width: 128, height: 148 });
-  // Both stick pivots represent the blade midpoint and must coincide with
-  // the centre of the face-off circle before and during their swing.
-  const bladePivots = await page.locator('.faceoff-lens').evaluate((lens) => {
-    const centre = { x: lens.clientWidth / 2, y: lens.clientHeight / 2 };
+  expect(stickSpriteSize).toEqual({ width: 96, height: 72 });
+  // The blade contact points must sit either side of the puck, not at the edge of the lens.
+  const bladeContacts = await page.locator('.faceoff-lens').evaluate((lens) => {
+    const lensBox = lens.getBoundingClientRect();
     return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
-      const style = getComputedStyle(stick);
-      const [originX, originY] = style.transformOrigin.split(' ').map(parseFloat);
+      const box = stick.getBoundingClientRect();
+      const away = stick.classList.contains('faceoff-stick-right');
+      const xInSprite = away ? 1 - (76 / 96) : (76 / 96);
       return {
-        x: stick.offsetLeft + originX,
-        y: stick.offsetTop + originY,
-        bladeX: originX / stick.clientWidth,
-        bladeY: originY / stick.clientHeight,
-        side: stick.classList.contains('faceoff-stick-left') ? 'left' : 'right',
-        origin: style.transformOrigin
+        side: away ? 'right' : 'left',
+        x: (box.left + box.width * xInSprite - lensBox.left) / lensBox.width,
+        y: (box.top + box.height * (47 / 72) - lensBox.top) / lensBox.height
       };
-    }).map((pivot) => ({
-      ...pivot,
-      error: Math.hypot(pivot.x - centre.x, pivot.y - centre.y)
-    }));
+    });
   });
-  expect(bladePivots).toHaveLength(2);
-  for (const pivot of bladePivots) {
-    expect(pivot.error).toBeLessThan(2);
-    // The pivot must be on the beige blade end of the sprite, not its shaft.
-    expect(pivot.bladeY).toBeCloseTo(0.925, 2);
-    expect(pivot.bladeX).toBeCloseTo(pivot.side === 'left' ? 0.825 : 0.175, 2);
+  expect(bladeContacts).toHaveLength(2);
+  for (const contact of bladeContacts) {
+    expect(contact.x).toBeGreaterThan(contact.side === 'left' ? 0.43 : 0.50);
+    expect(contact.x).toBeLessThan(contact.side === 'left' ? 0.50 : 0.57);
+    expect(contact.y).toBeGreaterThan(0.62);
+    expect(contact.y).toBeLessThan(0.69);
   }
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
@@ -69,8 +63,8 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   // The left stick must remain mirrored even while its swing animation is idle.
   const horizontalScale = (el) => el.evaluate((node) => getComputedStyle(node).scale);
-  expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('-1 1');
-  expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('none');
+  expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('none');
+  expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('-1 1');
 
   // Button presses during the random set-up animate the sticks but cannot win ground.
   await page.keyboard.press(' ');
@@ -80,15 +74,21 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(preDrop.faceoff.taps).toBe(0);
   expect(preDrop.faceoff.progress).toBe(0);
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
-  // The tap class is the deterministic signal; CSS animation timing varies under CI load.
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left-jab');
+  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-right-jab');
+  // The home stick leads on the first tap; no continuous shaking occurs between taps.
 
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'drop');
   expect(await page.locator('.faceoff-puck').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-puck-drop-in');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.keyboard.press(' ');
   await page.waitForTimeout(45);
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0s');
+  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.08s');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(45);
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.08s');
+  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0s');
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
   expect(pushed.faceoff.progress).toBeGreaterThan(0.05);
