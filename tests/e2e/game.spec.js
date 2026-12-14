@@ -29,6 +29,25 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await page.waitForFunction(() => document.querySelector('.faceoff-players')?.naturalWidth > 0);
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
+  // Both stick pivots represent the blade midpoint and must coincide with
+  // the centre of the face-off circle before and during their swing.
+  const bladePivots = await page.locator('.faceoff-lens').evaluate((lens) => {
+    const centre = { x: lens.clientWidth / 2, y: lens.clientHeight / 2 };
+    return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
+      const style = getComputedStyle(stick);
+      const [originX, originY] = style.transformOrigin.split(' ').map(parseFloat);
+      return {
+        x: stick.offsetLeft + originX,
+        y: stick.offsetTop + originY,
+        origin: style.transformOrigin
+      };
+    }).map((pivot) => ({
+      ...pivot,
+      error: Math.hypot(pivot.x - centre.x, pivot.y - centre.y)
+    }));
+  });
+  expect(bladePivots).toHaveLength(2);
+  for (const pivot of bladePivots) expect(pivot.error).toBeLessThan(2);
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
   expect(opening.faceoff.phase).toBe('setup');
