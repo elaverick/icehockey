@@ -29,6 +29,8 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await page.waitForFunction(() => document.querySelector('.faceoff-players')?.naturalWidth > 0);
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
+  const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
+  expect(stickSpriteSize).toEqual({ width: 128, height: 160 });
   // Both stick pivots represent the blade midpoint and must coincide with
   // the centre of the face-off circle before and during their swing.
   const bladePivots = await page.locator('.faceoff-lens').evaluate((lens) => {
