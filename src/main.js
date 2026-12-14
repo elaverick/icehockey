@@ -86,7 +86,8 @@ let toastTimer = 0;
 let calloutTimer = 3.8;
 let faceoffCountdown = 0;
 const faceoff = {
-  active: false, phase: 'idle', timeRemaining: 0, progress: 0,
+  active: false, phase: 'idle', timeRemaining: 0, setupRemaining: 0,
+  dropRemaining: 0, tapAnimationTimer: 0, progress: 0,
   taps: 0, winnerTeam: null, resultTimer: 0
 };
 let manualSelectTimer = 0;
@@ -194,17 +195,21 @@ function resetFaceoff(celebrate = false) {
   setupTeams();
   resetPuck();
   faceoff.active = true;
-  faceoff.phase = 'active';
+  faceoff.phase = 'setup';
+  faceoff.setupRemaining = 2 + Math.random() * 0.6;
+  faceoff.dropRemaining = 0;
+  faceoff.tapAnimationTimer = 0;
   faceoff.timeRemaining = FACEOFF_DURATION_SECONDS;
   faceoff.progress = 0;
   faceoff.taps = 0;
   faceoff.winnerTeam = null;
   faceoff.resultTimer = 0;
-  faceoffCountdown = FACEOFF_DURATION_SECONDS;
+  faceoffCountdown = faceoff.setupRemaining + 0.28 + FACEOFF_DURATION_SECONDS;
   camera.x = WORLD.centreX;
   camera.y = WORLD.centreY;
   ui.faceoffOverlay.classList.remove('hidden');
-  ui.faceoffOverlay.dataset.phase = 'active';
+  ui.faceoffOverlay.dataset.phase = 'setup';
+  ui.faceoffOverlay.classList.remove('faceoff-tap');
   ui.callout.classList.add('fade');
   syncFaceoffUI();
   if (celebrate) {
@@ -226,10 +231,16 @@ function syncFaceoffUI() {
     progress < -0.02 ? `Oslo pushing ${Math.round(-progress * 100)} percent` : 'Evenly contested');
   ui.faceoffTimer.textContent = faceoff.phase === 'active'
     ? `${Math.max(0, faceoff.timeRemaining).toFixed(1)}s`
-    : 'DRAW';
+    : faceoff.phase === 'result' ? 'DRAW' : faceoff.phase === 'drop' ? 'DROP' : 'READY';
   if (faceoff.phase === 'result' && faceoff.winnerTeam !== null) {
     ui.faceoffPrompt.textContent = faceoff.winnerTeam === 0 ? 'PIONEERS WIN THE DRAW!' : 'ICEBREAKERS WIN THE DRAW!';
     ui.faceoffHint.textContent = 'PUCK DROP...';
+  } else if (faceoff.phase === 'setup') {
+    ui.faceoffPrompt.textContent = 'GET READY...';
+    ui.faceoffHint.textContent = 'WAIT FOR THE PUCK DROP';
+  } else if (faceoff.phase === 'drop') {
+    ui.faceoffPrompt.textContent = 'PUCK DROP!';
+    ui.faceoffHint.textContent = 'NOW — MASH SPACE OR ENTER';
   } else {
     ui.faceoffPrompt.textContent = 'FACEOFF — MASH TO WIN';
     ui.faceoffHint.textContent = 'MASH SPACE OR ENTER';
@@ -282,10 +293,35 @@ function completeFaceoff() {
 }
 
 function updateFaceoff(dt, input) {
-  if (faceoff.phase === 'active') {
-    const pressedForDraw = Boolean(input.actionPressed || input.contextualPressed);
-    if (pressedForDraw) faceoff.taps += 1;
-    faceoff.progress = updateFaceoffAdvantage(faceoff.progress, dt, pressedForDraw);
+  const buttonPressed = Boolean(input.actionPressed || input.contextualPressed);
+  if (faceoff.tapAnimationTimer > 0) {
+    faceoff.tapAnimationTimer = Math.max(0, faceoff.tapAnimationTimer - dt);
+    if (faceoff.tapAnimationTimer === 0) ui.faceoffOverlay.classList.remove('faceoff-tap');
+  }
+
+  if (faceoff.phase === 'setup') {
+    if (buttonPressed) {
+      faceoff.tapAnimationTimer = 0.18;
+      ui.faceoffOverlay.classList.add('faceoff-tap');
+    }
+    faceoff.setupRemaining = Math.max(0, faceoff.setupRemaining - dt);
+    faceoffCountdown = faceoff.setupRemaining + faceoff.dropRemaining + faceoff.timeRemaining;
+    if (faceoff.setupRemaining <= 0) {
+      faceoff.phase = 'drop';
+      faceoff.dropRemaining = 0.28;
+      faceoff.tapAnimationTimer = 0;
+      ui.faceoffOverlay.classList.remove('faceoff-tap');
+    }
+  } else if (faceoff.phase === 'drop') {
+    faceoff.dropRemaining = Math.max(0, faceoff.dropRemaining - dt);
+    faceoffCountdown = faceoff.dropRemaining + faceoff.timeRemaining;
+    if (faceoff.dropRemaining <= 0) {
+      faceoff.phase = 'active';
+      faceoffCountdown = faceoff.timeRemaining;
+    }
+  } else if (faceoff.phase === 'active') {
+    if (buttonPressed) faceoff.taps += 1;
+    faceoff.progress = updateFaceoffAdvantage(faceoff.progress, dt, buttonPressed);
     faceoff.timeRemaining = Math.max(0, faceoff.timeRemaining - dt);
     faceoffCountdown = faceoff.timeRemaining;
     if (faceoff.progress >= 1 || faceoff.progress <= -1 || faceoff.timeRemaining <= 0) finishFaceoff();
@@ -1510,6 +1546,8 @@ function getSnapshot() {
     faceoff: {
       active: faceoff.active, phase: faceoff.phase,
       timeRemaining: Number(faceoff.timeRemaining.toFixed(3)),
+      setupRemaining: Number(faceoff.setupRemaining.toFixed(3)),
+      dropRemaining: Number(faceoff.dropRemaining.toFixed(3)),
       progress: Number(faceoff.progress.toFixed(3)), taps: faceoff.taps,
       winnerTeam: faceoff.winnerTeam,
       homeWinProbability: Number(faceoffWinProbability(faceoff.progress).toFixed(3))
