@@ -37,7 +37,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
     return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
       const box = stick.getBoundingClientRect();
       const away = stick.classList.contains('faceoff-stick-right');
-      const xInSprite = away ? 1 - (76 / 96) : (76 / 96);
+      const xInSprite = away ? (20 / 96) : (76 / 96);
       return {
         side: away ? 'right' : 'left',
         x: (box.left + box.width * xInSprite - lensBox.left) / lensBox.width,
@@ -61,10 +61,10 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(opening.clock).toBe(300);
   expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  // The right stick is mirrored to face inwards while idle.
+  // The away sprite is mirrored in its artwork, so neither stick needs a CSS scale.
   const horizontalScale = (el) => el.evaluate((node) => getComputedStyle(node).scale);
   expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('none');
-  expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('-1 1');
+  expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('none');
 
   // Button presses during the random set-up animate the sticks but cannot win ground.
   await page.keyboard.press(' ');
