@@ -30,18 +30,18 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
   const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
-  expect(stickSpriteSize).toEqual({ width: 64, height: 64 });
+  expect(stickSpriteSize).toEqual({ width: 96, height: 83 });
   // The blade contact points must sit either side of the puck, not at the edge of the lens.
   const bladeContacts = await page.locator('.faceoff-lens').evaluate((lens) => {
     const lensBox = lens.getBoundingClientRect();
     return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
       const box = stick.getBoundingClientRect();
       const away = stick.classList.contains('faceoff-stick-right');
-      const xInSprite = away ? (8 / 64) : (56 / 64);
+      const xInSprite = away ? (6 / 96) : (90 / 96);
       return {
         side: away ? 'right' : 'left',
         x: (box.left + box.width * xInSprite - lensBox.left) / lensBox.width,
-        y: (box.top + box.height * (55 / 64) - lensBox.top) / lensBox.height
+        y: (box.top + box.height * (72 / 83) - lensBox.top) / lensBox.height
       };
     });
   });
