@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72" viewBox="0 0 96 72" shape-rendering="crispEdges">
+  <title>Portland Pioneers pixel-art hockey stick</title>
+  <path fill="#17243a" d="M27 6h7v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h-7v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-5z"/>
+  <path fill="#aebbc3" d="M29 8h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h2v-3h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4z"/>
+  <path fill="#7f2034" d="M28 7h5v4h4v4h-4v-4h-5zM36 15h5v4h-4v-3h-1zM44 23h5v4h-4v-3h-1z"/>
+  <path fill="#f2ead8" d="M33 11h4v4h-4zM41 19h4v4h-4zM49 27h4v4h-4z"/>
+  <path fill="#17243a" d="M59 36h9v4h8v4h6v4h4v8h-4v4H62v-4h-4v-4h4v-4h-4v-4h-1v-4h2z"/>
+  <path fill="#e6d7b7" d="M62 40h6v4h8v4h5v4h2v4h-4v2H64v-4h-3v-4h4v-4h-4v-3h1z"/>
+  <path fill="#f4ead2" d="M67 42h6v3h6v3h-7v-2h-5z"/>
+  <path fill="#263247" d="M63 49h7v3h-7zM73 53h8v3h-8z"/>
+  <path fill="#8f795c" d="M62 56h4v2h-4z"/>
+</svg>
