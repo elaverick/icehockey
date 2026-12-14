@@ -61,7 +61,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(opening.clock).toBe(300);
   expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  // The left stick must remain mirrored even while its swing animation is idle.
+  // The right stick is mirrored to face inwards while idle.
   const horizontalScale = (el) => el.evaluate((node) => getComputedStyle(node).scale);
   expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('none');
   expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('-1 1');
