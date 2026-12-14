@@ -68,14 +68,9 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   // The left stick must remain mirrored even while its swing animation is idle.
-  const mirrorDeterminant = (el) => el.evaluate((node) => {
-    const match = getComputedStyle(node).transform.match(/^matrix\\(([^)]+)\\)$/);
-    if (!match) return 1;
-    const [a, b, c, d] = match[1].split(',').map(Number);
-    return a * d - b * c;
-  });
-  expect(await mirrorDeterminant(page.locator('.faceoff-stick-left'))).toBeLessThan(0);
-  expect(await mirrorDeterminant(page.locator('.faceoff-stick-right'))).toBeGreaterThan(0);
+  const horizontalScale = (el) => el.evaluate((node) => getComputedStyle(node).scale);
+  expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('-1 1');
+  expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('none');
 
   // Button presses during the random set-up animate the sticks but cannot win ground.
   await page.keyboard.press(' ');
