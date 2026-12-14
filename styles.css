@@ -41,3 +41,14 @@
 @keyframes faceoff-puck-drop{50%{transform:translate(-50%,-65%) scale(1.25)}}
 @media(max-width:800px){.faceoff-overlay{padding:6px}.faceoff-stage{gap:7px}.faceoff-lens{width:clamp(240px,36vw,300px)}.faceoff-score-line{gap:8px}.faceoff-team-labels{font-size:8px}.faceoff-meter{height:20px}}
 @media(max-width:520px){.faceoff-lens{width:min(64vw,250px)}.faceoff-score-line strong{font-size:14px}.faceoff-clock{font-size:14px;min-width:48px}.faceoff-hint{font-size:9px;letter-spacing:1.4px}}
+
+/* Face-off staging: sticks stay poised until a button tap, then swing. */
+.faceoff-stick-left,.faceoff-stick-right{animation:none}
+.faceoff-overlay[data-phase="active"] .faceoff-stick-left{animation:faceoff-stick-left .28s ease-in-out infinite alternate}
+.faceoff-overlay[data-phase="active"] .faceoff-stick-right{animation:faceoff-stick-right .28s ease-in-out infinite alternate}
+.faceoff-overlay.faceoff-tap[data-phase="setup"] .faceoff-stick-left{animation:faceoff-stick-left .14s ease-in-out 2 alternate}
+.faceoff-overlay.faceoff-tap[data-phase="setup"] .faceoff-stick-right{animation:faceoff-stick-right .14s ease-in-out 2 alternate}
+.faceoff-overlay[data-phase="drop"] .faceoff-puck{animation:faceoff-puck-drop-in .28s cubic-bezier(.2,.8,.25,1) both}
+@keyframes faceoff-puck-drop-in{from{transform:translate(-50%,-190%) scale(.78);opacity:.65}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.faceoff-overlay[data-phase="result"] .faceoff-stick-left{animation:faceoff-stick-left .12s ease-in-out infinite alternate}
+.faceoff-overlay[data-phase="result"] .faceoff-stick-right{animation:faceoff-stick-right .12s ease-in-out infinite alternate}
