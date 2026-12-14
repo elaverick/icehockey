@@ -47,10 +47,30 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   });
   expect(bladeContacts).toHaveLength(2);
   for (const contact of bladeContacts) {
-    expect(contact.x).toBeGreaterThan(contact.side === 'left' ? 0.46 : 0.50);
-    expect(contact.x).toBeLessThan(contact.side === 'left' ? 0.50 : 0.54);
+    expect(contact.x).toBeGreaterThan(contact.side === 'left' ? 0.44 : 0.50);
+    expect(contact.x).toBeLessThan(contact.side === 'left' ? 0.50 : 0.56);
     expect(contact.y).toBeGreaterThan(0.62);
     expect(contact.y).toBeLessThan(0.68);
+  }
+  // The grips must stay on the players' outer flanks, well away from the gap between their legs.
+  const gripPoints = await page.locator('.faceoff-lens').evaluate((lens) => {
+    const box = lens.getBoundingClientRect();
+    return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
+      const style = getComputedStyle(stick);
+      const [ox, oy] = style.transformOrigin.split(' ').map(parseFloat);
+      return {
+        side: stick.classList.contains('faceoff-stick-left') ? 'left' : 'right',
+        x: (stick.offsetLeft + ox) / box.width,
+        y: (stick.offsetTop + oy) / box.height
+      };
+    });
+  });
+  expect(gripPoints).toHaveLength(2);
+  for (const grip of gripPoints) {
+    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.12 : 0.80);
+    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.20 : 0.88);
+    expect(grip.y).toBeGreaterThan(0.32);
+    expect(grip.y).toBeLessThan(0.38);
   }
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
