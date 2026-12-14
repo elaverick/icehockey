@@ -72,6 +72,7 @@ arenaArt.boards.addEventListener('load', () => { arenaArt.boardsReady = true; })
 
 const keys = new Set();
 const pressed = new Set();
+const released = new Set();
 const gamepads = new Map();
 let previousContextualHeld = false;
 let previousActionHeld = false;
@@ -537,14 +538,14 @@ function readInput() {
 
   const contextualHeld = keys.has('Enter') || gamepadContextualHeld;
   const contextualPressed = pressed.has('Enter') || gamepadContextualPressed || (contextualHeld && !previousContextualHeld);
-  const contextualReleased = previousContextualHeld && !contextualHeld;
+  const contextualReleased = (previousContextualHeld && !contextualHeld) || (released.has('Enter') && !gamepadContextualHeld);
   const passHeld = contextualHeld && (
     contextualInputMode === 'pass' ||
     (contextualInputMode === null && puck.owner === selectedPlayerId)
   );
   const actionHeld = keys.has(' ') || gamepadActionHeld;
   const actionPressed = pressed.has(' ') || gamepadActionPressed || (actionHeld && !previousActionHeld);
-  const actionReleased = previousActionHeld && !actionHeld;
+  const actionReleased = (previousActionHeld && !actionHeld) || (released.has(' ') && !gamepadActionHeld);
   previousContextualHeld = contextualHeld;
   previousActionHeld = actionHeld;
   return { move, passHeld, contextualPressed, contextualReleased, actionHeld, actionPressed, actionReleased, pause };
@@ -951,6 +952,7 @@ function update(dt) {
   currentInput = input;
   handleActionInput(input);
   pressed.clear();
+  released.clear();
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) ui.toast.classList.remove('show'); }
   if (calloutTimer > 0) { calloutTimer -= dt; if (calloutTimer <= 0) ui.callout.classList.add('fade'); }
   if (checkCooldown > 0) checkCooldown -= dt;
@@ -1490,12 +1492,17 @@ function onKeyDown(event) {
   if (!keys.has(key)) pressed.add(key);
   keys.add(key);
 }
-function onKeyUp(event) { keys.delete(event.key); }
+function onKeyUp(event) {
+  if (keys.has(event.key)) released.add(event.key);
+  keys.delete(event.key);
+}
 
 window.addEventListener('keydown', onKeyDown);
 window.addEventListener('keyup', onKeyUp);
 window.addEventListener('blur', () => {
   keys.clear();
+  pressed.clear();
+  released.clear();
   previousContextualHeld = false;
   previousActionHeld = false;
   contextualInputMode = null;
