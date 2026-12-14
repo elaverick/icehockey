@@ -94,12 +94,12 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
   expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left-jab');
   expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-right-jab');
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0s');
-  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.08s');
+  await expect(page.locator('.faceoff-stick-left')).toHaveCSS('animation-delay', '0s');
+  await expect(page.locator('.faceoff-stick-right')).toHaveCSS('animation-delay', '0.08s');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(45);
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.08s');
-  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0s');
+  await expect(page.locator('.faceoff-stick-left')).toHaveCSS('animation-delay', '0.08s');
+  await expect(page.locator('.faceoff-stick-right')).toHaveCSS('animation-delay', '0s');
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
   expect(pushed.faceoff.progress).toBeGreaterThan(0.05);
