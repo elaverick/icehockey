@@ -30,27 +30,27 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
   const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
-  expect(stickSpriteSize).toEqual({ width: 96, height: 72 });
+  expect(stickSpriteSize).toEqual({ width: 64, height: 64 });
   // The blade contact points must sit either side of the puck, not at the edge of the lens.
   const bladeContacts = await page.locator('.faceoff-lens').evaluate((lens) => {
     const lensBox = lens.getBoundingClientRect();
     return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
       const box = stick.getBoundingClientRect();
       const away = stick.classList.contains('faceoff-stick-right');
-      const xInSprite = away ? (20 / 96) : (76 / 96);
+      const xInSprite = away ? (8 / 64) : (56 / 64);
       return {
         side: away ? 'right' : 'left',
         x: (box.left + box.width * xInSprite - lensBox.left) / lensBox.width,
-        y: (box.top + box.height * (47 / 72) - lensBox.top) / lensBox.height
+        y: (box.top + box.height * (55 / 64) - lensBox.top) / lensBox.height
       };
     });
   });
   expect(bladeContacts).toHaveLength(2);
   for (const contact of bladeContacts) {
-    expect(contact.x).toBeGreaterThan(contact.side === 'left' ? 0.43 : 0.50);
-    expect(contact.x).toBeLessThan(contact.side === 'left' ? 0.50 : 0.57);
+    expect(contact.x).toBeGreaterThan(contact.side === 'left' ? 0.46 : 0.50);
+    expect(contact.x).toBeLessThan(contact.side === 'left' ? 0.50 : 0.54);
     expect(contact.y).toBeGreaterThan(0.62);
-    expect(contact.y).toBeLessThan(0.69);
+    expect(contact.y).toBeLessThan(0.68);
   }
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
