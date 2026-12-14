@@ -31,15 +31,27 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(spriteSize).toEqual({ width: 192, height: 92 });
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
-  expect(opening.faceoff.phase).toBe('active');
-  expect(opening.faceoff.timeRemaining).toBeGreaterThan(2.0);
-  expect(opening.faceoff.timeRemaining).toBeLessThanOrEqual(3);
+  expect(opening.faceoff.phase).toBe('setup');
+  expect(opening.faceoff.setupRemaining).toBeGreaterThan(1.8);
+  expect(opening.faceoff.setupRemaining).toBeLessThanOrEqual(2.6);
+  expect(opening.faceoff.timeRemaining).toBe(3);
   expect(opening.clock).toBe(300);
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName))
-    .toBe('faceoff-stick-left');
-  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName))
-    .toBe('faceoff-stick-right');
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
 
+  // Button presses during the random set-up animate the sticks but cannot win ground.
+  await page.keyboard.press(' ');
+  await page.waitForTimeout(45);
+  const preDrop = await snapshot(page);
+  expect(preDrop.faceoff.phase).toBe('setup');
+  expect(preDrop.faceoff.taps).toBe(0);
+  expect(preDrop.faceoff.progress).toBe(0);
+  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left');
+
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'drop');
+  expect(await page.locator('.faceoff-puck').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-puck-drop-in');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.keyboard.press(' ');
   await page.waitForTimeout(45);
   await page.keyboard.press('Enter');
@@ -62,6 +74,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
 
 test('face-off ends immediately when Portland drives the marker to the far edge', async ({ page }) => {
   await startGame(page, false);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.evaluate(() => window.__ICE_HOCKEY__.setFaceoffProgress(0.93));
   await page.keyboard.press(' ');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result');
@@ -74,6 +87,7 @@ test('face-off ends immediately when Portland drives the marker to the far edge'
 
 test('face-off ends immediately when Oslo pushes the marker to the far edge', async ({ page }) => {
   await startGame(page, false);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.evaluate(() => window.__ICE_HOCKEY__.setFaceoffProgress(-0.99));
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result');
   const result = await snapshot(page);
@@ -85,6 +99,7 @@ test('face-off ends immediately when Oslo pushes the marker to the far edge', as
 
 test('face-off resolves on its three-second limit and awards the puck', async ({ page }) => {
   await startGame(page, false);
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active', undefined, { timeout: 4000 });
   const started = Date.now();
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'result', undefined, { timeout: 5000 });
   const elapsed = Date.now() - started;
