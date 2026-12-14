@@ -306,6 +306,24 @@ test('aim guidance is hidden until held; passing stays white and snaps green to 
   expect((await snapshot(page)).aimPreview).toBe(null);
 });
 
+test('a quick Enter tap passes on release even when both events occur between frames', async ({ page }) => {
+  await startGame(page);
+  await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerPuck();
+    // Dispatch both events in one task so no animation frame can observe the
+    // intermediate held state. The release edge must still trigger a pass.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true }));
+  });
+  await page.waitForFunction(() => {
+    const puck = window.__ICE_HOCKEY__.getSnapshot().puck;
+    return puck.lastShotType === 'pass' && puck.owner === null;
+  });
+  expect((await snapshot(page)).puck.lastShotType).toBe('pass');
+});
+
 test('the shared action control aims while held, shoots with possession and checks without it', async ({ page }) => {
   await startGame(page);
   await page.waitForTimeout(1200); // Wait for the opening face-off lock to clear.
