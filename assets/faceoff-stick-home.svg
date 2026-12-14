@@ -1,12 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72" viewBox="0 0 96 72" shape-rendering="crispEdges">
-  <title>Portland Pioneers pixel-art hockey stick</title>
-  <path fill="#17243a" d="M27 6h7v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h-7v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-5z"/>
-  <path fill="#aebbc3" d="M29 8h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h4v4h2v-3h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4v-4h-4z"/>
-  <path fill="#7f2034" d="M28 7h5v4h4v4h-4v-4h-5zM36 15h5v4h-4v-3h-1zM44 23h5v4h-4v-3h-1z"/>
-  <path fill="#f2ead8" d="M33 11h4v4h-4zM41 19h4v4h-4zM49 27h4v4h-4z"/>
-  <path fill="#17243a" d="M59 36h9v4h8v4h6v4h4v8h-4v4H62v-4h-4v-4h4v-4h-4v-4h-1v-4h2z"/>
-  <path fill="#e6d7b7" d="M62 40h6v4h8v4h5v4h2v4h-4v2H64v-4h-3v-4h4v-4h-4v-3h1z"/>
-  <path fill="#f4ead2" d="M67 42h6v3h6v3h-7v-2h-5z"/>
-  <path fill="#263247" d="M63 49h7v3h-7zM73 53h8v3h-8z"/>
-  <path fill="#8f795c" d="M62 56h4v2h-4z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <title>Portland Pioneers face-off stick with glove</title>
+  <!-- Glove sits beside the outside hip; the hand grips the top of the shaft. -->
+  <path fill="#15243b" d="M4 5h7v3h5v5h-2v6H7v-3H3V9h1z"/>
+  <path fill="#b83245" d="M6 7h4v3h4v4h-3v3H8v-3H5v-5h1z"/>
+  <path fill="#f0d7ad" d="M10 9h3v3h-3zM5 11h2v3H5z"/>
+  <path d="M12 13L47 48" fill="none" stroke="#15243b" stroke-width="7" stroke-linecap="square"/>
+  <path d="M12 13L47 48" fill="none" stroke="#b83245" stroke-width="3" stroke-linecap="square"/>
+  <path d="M22 21l4 4M34 33l4 4" fill="none" stroke="#f3e7d1" stroke-width="2" shape-rendering="crispEdges"/>
+  <!-- A broad, pale blade that lies flat beside the puck. -->
+  <path fill="#15243b" d="M42 42h6v4h12v4h2v6h-4v3H45v-4h-4v-5h2v-4h-1z"/>
+  <path fill="#d8c7a5" d="M44 45h4v3h12v4h-2v4H46v-3h-4v-4h2z"/>
+  <path fill="#f4ead3" d="M46 46h2v2h10v2H47z"/>
+  <path fill="#8b795f" d="M46 55h12v1H46z"/>
 </svg>
