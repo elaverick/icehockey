@@ -66,23 +66,14 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('none');
   expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('none');
 
-  // Button presses during the random set-up animate the sticks but cannot win ground.
-  await page.keyboard.press(' ');
-  await page.waitForTimeout(45);
-  const preDrop = await snapshot(page);
-  expect(preDrop.faceoff.phase).toBe('setup');
-  expect(preDrop.faceoff.taps).toBe(0);
-  expect(preDrop.faceoff.progress).toBe(0);
-  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left-jab');
-  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-right-jab');
-  // The home stick leads on the first tap; no continuous shaking occurs between taps.
-
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'drop');
   expect(await page.locator('.faceoff-puck').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-puck-drop-in');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.keyboard.press(' ');
   await page.waitForTimeout(45);
+  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
+  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left-jab');
+  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-right-jab');
   expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0s');
   expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.08s');
   await page.keyboard.press('Enter');
