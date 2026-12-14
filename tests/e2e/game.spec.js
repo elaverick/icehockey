@@ -39,6 +39,9 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
       return {
         x: stick.offsetLeft + originX,
         y: stick.offsetTop + originY,
+        bladeX: originX / stick.clientWidth,
+        bladeY: originY / stick.clientHeight,
+        side: stick.classList.contains('faceoff-stick-left') ? 'left' : 'right',
         origin: style.transformOrigin
       };
     }).map((pivot) => ({
@@ -47,7 +50,12 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
     }));
   });
   expect(bladePivots).toHaveLength(2);
-  for (const pivot of bladePivots) expect(pivot.error).toBeLessThan(2);
+  for (const pivot of bladePivots) {
+    expect(pivot.error).toBeLessThan(2);
+    // The pivot must be on the beige blade end of the sprite, not its shaft.
+    expect(pivot.bladeY).toBeCloseTo(0.925, 2);
+    expect(pivot.bladeX).toBeCloseTo(pivot.side === 'left' ? 0.825 : 0.175, 2);
+  }
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
   expect(opening.faceoff.phase).toBe('setup');
