@@ -30,7 +30,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
   const playerScaleX = await page.locator('.faceoff-players').evaluate((img) => Number(getComputedStyle(img).transform.split('(')[1].split(',')[0]));
-  expect(playerScaleX).toBeCloseTo(1.38, 2);
+  expect(playerScaleX).toBeCloseTo(1.8, 2);
   const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(stickSpriteSize).toEqual({ width: 160, height: 155 });
   // The blade contact points must sit either side of the puck, not at the edge of the lens.
@@ -69,8 +69,8 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   });
   expect(gripPoints).toHaveLength(2);
   for (const grip of gripPoints) {
-    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.12 : 0.80);
-    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.20 : 0.88);
+    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.04 : 0.90);
+    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.10 : 0.96);
     expect(grip.y).toBeGreaterThan(0.32);
     expect(grip.y).toBeLessThan(0.38);
   }
