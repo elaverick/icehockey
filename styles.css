@@ -12,10 +12,10 @@
 .faceoff-outer-ring{width:92%;height:92%}
 .faceoff-inner-ring{width:38%;height:38%;border-color:#f7ffffb0;border-width:2px}
 .faceoff-centre-line{position:absolute;left:50%;top:0;height:100%;width:2px;transform:translateX(-50%);background:#e84e5a4d}
-.faceoff-players{position:absolute;z-index:1;width:112%;height:auto;max-width:none;left:50%;top:50%;transform:translate(-50%,-50%) scaleX(1.38);image-rendering:pixelated;filter:drop-shadow(0 6px 2px #1b39412b)}
+.faceoff-players{position:absolute;z-index:1;width:112%;height:auto;max-width:none;left:50%;top:50%;transform:translate(-50%,-50%) scaleX(1.8);image-rendering:pixelated;filter:drop-shadow(0 6px 2px #1b39412b)}
 .faceoff-stick-image{position:absolute;z-index:2;top:25%;width:44%;height:auto;image-rendering:pixelated;shape-rendering:crispEdges;pointer-events:none;filter:drop-shadow(0 1px 1px #13274488)}
-.faceoff-stick-left{left:8%;transform-origin:12% 21.5%}
-.faceoff-stick-right{left:48%;transform-origin:90% 21.5%}
+.faceoff-stick-left{left:0%;transform-origin:12% 21.5%}
+.faceoff-stick-right{left:52%;transform-origin:90% 21.5%}
 @keyframes faceoff-stick-left-jab{0%{transform:rotate(0)}32%{transform:rotate(-4deg) translate(1px,0)}60%{transform:rotate(-1deg) translate(0,0)}100%{transform:rotate(0)}}
 @keyframes faceoff-stick-right-jab{0%{transform:rotate(0)}32%{transform:rotate(4deg) translate(-1px,0)}60%{transform:rotate(1deg) translate(0,0)}100%{transform:rotate(0)}}
 .faceoff-puck{position:absolute;z-index:3;left:50%;top:65%;width:23px;height:12px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(180deg,#596171 0 25%,#101724 26% 100%);border:2px solid #080e18;box-shadow:0 3px 0 #050912,0 5px 7px #162b3c77}
