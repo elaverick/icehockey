@@ -302,11 +302,11 @@ function triggerFaceoffStickJab(homePressed, awayPressed) {
   // Each side owns its timer and CSS class. A fast opposite-side tap must not
   // cancel the first stick: both can jab together when the players clash.
   if (homePressed) {
-    faceoff.homeStickJabTimer = 0.34;
+    faceoff.homeStickJabTimer = 0.50;
     ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home');
   }
   if (awayPressed) {
-    faceoff.awayStickJabTimer = 0.34;
+    faceoff.awayStickJabTimer = 0.50;
     ui.faceoffOverlay.classList.remove('faceoff-stick-jab-away');
   }
   void ui.faceoffOverlay.offsetWidth;
