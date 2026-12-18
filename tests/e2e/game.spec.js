@@ -109,6 +109,17 @@ test('face-off uses separate high-resolution players and animates only the stick
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.screenshot({ path: testInfo.outputPath('faceoff-layered-baseline.png'), fullPage: true });
 
+  // Check the lens and meter while the face-off overlay is still visible.
+  const [fieldBox, lensBox, meterBox] = await Promise.all([
+    page.locator('#playfield').boundingBox(),
+    lens.boundingBox(),
+    page.locator('#faceoff-meter').boundingBox()
+  ]);
+  expect(lensBox.y).toBeGreaterThanOrEqual(fieldBox.y);
+  expect(lensBox.y + lensBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
+  expect(meterBox.y + meterBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
+
+
   // Space is Portland's input: the red stick alone drives into the puck.
   // Return the sampled transform from the same browser frame as the CSS checks.
   await page.keyboard.press(' ');
@@ -155,7 +166,22 @@ test('face-off uses separate high-resolution players and animates only the stick
   const clashFrame = await clashHandle.jsonValue();
   expect(clashFrame.homeAngle).toBeLessThan(-0.12);
   expect(clashFrame.awayAngle).toBeGreaterThan(0.12);
+  // Freeze the actual sampled angles for the visual artifact only.
+  await page.evaluate(({ homeAngle, awayAngle }) => {
+    const home = document.querySelector('.faceoff-stick-home');
+    const away = document.querySelector('.faceoff-stick-away');
+    home.style.animation = 'none';
+    away.style.animation = 'none';
+    home.style.transform = `rotate(${Math.asin(homeAngle)}rad)`;
+    away.style.transform = `rotate(${Math.asin(awayAngle)}rad)`;
+  }, clashFrame);
   await page.screenshot({ path: testInfo.outputPath('faceoff-stick-clash.png'), fullPage: true });
+  await page.evaluate(() => {
+    for (const stick of document.querySelectorAll('.faceoff-stick')) {
+      stick.style.removeProperty('animation');
+      stick.style.removeProperty('transform');
+    }
+  });
 
   // Wait for both independent jab timers to return to neutral, then press
   // Enter again to prove the blue stick can animate on its own.
@@ -183,6 +209,11 @@ test('face-off uses separate high-resolution players and animates only the stick
   });
   const blueOnlyFrame = await blueOnlyHandle.jsonValue();
   expect(blueOnlyFrame.awayAngle).toBeGreaterThan(0.12);
+  await page.evaluate(({ awayAngle }) => {
+    const away = document.querySelector('.faceoff-stick-away');
+    away.style.animation = 'none';
+    away.style.transform = `rotate(${Math.asin(awayAngle)}rad)`;
+  }, blueOnlyFrame);
   await page.screenshot({ path: testInfo.outputPath('faceoff-away-stick-jab.png'), fullPage: true });
   await page.waitForFunction(() =>
     !document.querySelector('#faceoff-overlay').classList.contains('faceoff-stick-jab-away')
@@ -215,17 +246,14 @@ test('face-off uses separate high-resolution players and animates only the stick
   });
   const isolatedRedFrame = await isolatedRedHandle.jsonValue();
   expect(isolatedRedFrame.homeAngle).toBeLessThan(-0.12);
+  await redOnlyPage.evaluate(({ homeAngle }) => {
+    const home = document.querySelector('.faceoff-stick-home');
+    home.style.animation = 'none';
+    home.style.transform = `rotate(${Math.asin(homeAngle)}rad)`;
+  }, isolatedRedFrame);
   await redOnlyPage.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
   await redOnlyPage.close();
 
-  const [fieldBox, lensBox, meterBox] = await Promise.all([
-    page.locator('#playfield').boundingBox(),
-    lens.boundingBox(),
-    page.locator('#faceoff-meter').boundingBox()
-  ]);
-  expect(lensBox.y).toBeGreaterThanOrEqual(fieldBox.y);
-  expect(lensBox.y + lensBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
-  expect(meterBox.y + meterBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
 });
 
 test('face-off ends immediately when Portland drives the marker to the far edge', async ({ page }) => {
