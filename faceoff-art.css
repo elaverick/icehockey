@@ -1,5 +1,5 @@
-/* Independent face-off player and stick layers. The four atlas quadrants share
-   one 887px coordinate space so the sticks can pivot at the original gloves. */
+/* Independent face-off player and stick layers in a 320x320 atlas.
+   Corresponding player and stick cells share coordinates and glove anchors. */
 .faceoff-art-layer{
   position:absolute;
   top:25.5%;
