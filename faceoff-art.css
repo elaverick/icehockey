@@ -38,11 +38,11 @@
 }
 @keyframes faceoff-stick-jab-home{
   0%,100%{transform:rotate(0)}
-  38%{transform:rotate(-18deg)}
-  67%{transform:rotate(3deg)}
+  35%,65%{transform:rotate(-18deg)}
+  90%{transform:rotate(3deg)}
 }
 @keyframes faceoff-stick-jab-away{
   0%,100%{transform:rotate(0)}
-  38%{transform:rotate(18deg)}
-  67%{transform:rotate(-3deg)}
+  35%,65%{transform:rotate(18deg)}
+  90%{transform:rotate(-3deg)}
 }
