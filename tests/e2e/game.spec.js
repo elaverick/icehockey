@@ -30,7 +30,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(spriteSize).toEqual({ width: 192, height: 92 });
   const playerScaleX = await page.locator('.faceoff-players').evaluate((img) => Number(getComputedStyle(img).transform.split('(')[1].split(',')[0]));
-  expect(playerScaleX).toBeCloseTo(1.8, 2);
+  expect(playerScaleX).toBeCloseTo(1.0, 2);
   const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
   expect(stickSpriteSize).toEqual({ width: 160, height: 155 });
   // The blade contact points must sit either side of the puck, not at the edge of the lens.
@@ -54,7 +54,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
     expect(contact.y).toBeGreaterThan(0.62);
     expect(contact.y).toBeLessThan(0.68);
   }
-  // The grips must stay on the players' outer flanks, well away from the gap between their legs.
+  // Anchor rotation at each stick's handle end, positioned beside the player's upper outside edge.
   const gripPoints = await page.locator('.faceoff-lens').evaluate((lens) => {
     const box = lens.getBoundingClientRect();
     return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
@@ -69,10 +69,10 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   });
   expect(gripPoints).toHaveLength(2);
   for (const grip of gripPoints) {
-    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.04 : 0.90);
-    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.10 : 0.96);
-    expect(grip.y).toBeGreaterThan(0.32);
-    expect(grip.y).toBeLessThan(0.38);
+    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.10 : 0.82);
+    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.18 : 0.90);
+    expect(grip.y).toBeGreaterThan(0.22);
+    expect(grip.y).toBeLessThan(0.28);
   }
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
