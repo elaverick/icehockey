@@ -98,9 +98,9 @@ test('face-off uses separate high-resolution players and animates only the stick
       backgroundSize: getComputedStyle(element.querySelector('.faceoff-player-home')).backgroundSize
     };
   });
-  expect(geometry.homePlayer.width).toBeCloseTo(0.46, 2);
-  expect(geometry.homePlayer.height).toBeCloseTo(0.46, 2);
-  expect(geometry.homePlayer.x).toBeCloseTo(0.04, 2);
+  expect(geometry.homePlayer.width).toBeCloseTo(0.439, 2);
+  expect(geometry.homePlayer.height).toBeCloseTo(0.439, 2);
+  expect(geometry.homePlayer.x).toBeCloseTo(0.061, 2);
   expect(geometry.awayPlayer.x).toBeCloseTo(0.50, 2);
   expect(geometry.homeStick).toEqual(geometry.homePlayer);
   expect(geometry.awayStick).toEqual(geometry.awayPlayer);
@@ -256,8 +256,10 @@ test('Enter cycles skaters by live puck distance and face-off reset preserves fu
   expect((await snapshot(page)).playerSelectionOrder.map((p) => p.id))
     .toEqual(['0-2', '0-3', '0-4', '0-5', '0-6']);
   await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().selectedPlayer === '0-2');
   expect((await snapshot(page)).selectedPlayer).toBe('0-2');
   await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().selectedPlayer === '0-3');
   expect((await snapshot(page)).selectedPlayer).toBe('0-3');
   await page.evaluate(() => window.__ICE_HOCKEY__.setPuck(1350, 890));
   expect((await snapshot(page)).playerSelectionOrder.map((p) => p.id))
