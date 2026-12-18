@@ -31,18 +31,18 @@
 /* Space drives Portland's red stick. Enter drives Oslo's blue stick.
    The bodies stay planted; only the stick pivots at its gripping glove. */
 .faceoff-overlay.faceoff-stick-jab-home .faceoff-stick-home{
-  animation:faceoff-stick-jab-home .50s cubic-bezier(.2,.8,.2,1) both;
+  animation:faceoff-stick-jab-home .60s cubic-bezier(.2,.8,.2,1) both;
 }
 .faceoff-overlay.faceoff-stick-jab-away .faceoff-stick-away{
-  animation:faceoff-stick-jab-away .50s cubic-bezier(.2,.8,.2,1) both;
+  animation:faceoff-stick-jab-away .60s cubic-bezier(.2,.8,.2,1) both;
 }
 @keyframes faceoff-stick-jab-home{
   0%,100%{transform:rotate(0)}
-  35%,85%{transform:rotate(-18deg)}
+  10%,85%{transform:rotate(-18deg)}
   95%{transform:rotate(3deg)}
 }
 @keyframes faceoff-stick-jab-away{
   0%,100%{transform:rotate(0)}
-  35%,85%{transform:rotate(18deg)}
+  10%,85%{transform:rotate(18deg)}
   95%{transform:rotate(-3deg)}
 }
