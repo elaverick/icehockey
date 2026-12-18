@@ -109,33 +109,32 @@ test('face-off uses separate high-resolution players and animates only the stick
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.screenshot({ path: testInfo.outputPath('faceoff-layered-baseline.png'), fullPage: true });
 
-  // Space is Portland's input: only the red stick should move; both players
-  // and Oslo's stick remain still. Check the live frame in one page evaluation
-  // so the short animation cannot expire between individual assertions.
+  // Space is Portland's input: the red stick alone drives into the puck.
+  // Return the sampled transform from the same browser frame as the CSS checks.
   await page.keyboard.press(' ');
-  await page.waitForFunction(() => {
+  const redOnlyHandle = await page.waitForFunction(() => {
     const overlay = document.querySelector('#faceoff-overlay');
-    const stick = document.querySelector('.faceoff-stick-home');
+    const homeStick = document.querySelector('.faceoff-stick-home');
     const awayStick = document.querySelector('.faceoff-stick-away');
     const homePlayer = document.querySelector('.faceoff-player-home');
     const awayPlayer = document.querySelector('.faceoff-player-away');
-    const style = getComputedStyle(stick);
-    return overlay.classList.contains('faceoff-stick-jab-home') &&
-      style.animationName === 'faceoff-stick-jab-home' &&
-      new DOMMatrixReadOnly(style.transform).b < -0.12 &&
-      getComputedStyle(awayStick).animationName === 'none' &&
-      getComputedStyle(homePlayer).animationName === 'none' &&
-      getComputedStyle(awayPlayer).animationName === 'none';
+    const homeStyle = getComputedStyle(homeStick);
+    const angle = new DOMMatrixReadOnly(homeStyle.transform).b;
+    if (!overlay.classList.contains('faceoff-stick-jab-home') ||
+        homeStyle.animationName !== 'faceoff-stick-jab-home' || angle >= -0.12 ||
+        getComputedStyle(awayStick).animationName !== 'none' ||
+        getComputedStyle(homePlayer).animationName !== 'none' ||
+        getComputedStyle(awayPlayer).animationName !== 'none') return false;
+    return { homeAngle: angle };
   });
-  const homeJab = await layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b);
-  const awayStill = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
-  expect(homeJab).toBeLessThan(-0.12);
-  expect(awayStill).toBe('none');
+  const redOnlyFrame = await redOnlyHandle.jsonValue();
+  expect(redOnlyFrame.homeAngle).toBeLessThan(-0.12);
+  await page.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
 
-  // Enter is Oslo's input. Press it while Portland's jab is still in flight:
-  // both opposing shafts must be moving at once, without either body shifting.
+  // Enter arrives while the red jab is still held at contact. The two sticks
+  // now strike together, rotating in opposite directions; player bodies stay still.
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => {
+  const clashHandle = await page.waitForFunction(() => {
     const overlay = document.querySelector('#faceoff-overlay');
     const homeStick = document.querySelector('.faceoff-stick-home');
     const awayStick = document.querySelector('.faceoff-stick-away');
@@ -143,37 +142,55 @@ test('face-off uses separate high-resolution players and animates only the stick
     const awayPlayer = document.querySelector('.faceoff-player-away');
     const homeStyle = getComputedStyle(homeStick);
     const awayStyle = getComputedStyle(awayStick);
-    return overlay.classList.contains('faceoff-stick-jab-home') &&
-      overlay.classList.contains('faceoff-stick-jab-away') &&
-      homeStyle.animationName === 'faceoff-stick-jab-home' &&
-      awayStyle.animationName === 'faceoff-stick-jab-away' &&
-      new DOMMatrixReadOnly(homeStyle.transform).b < -0.12 &&
-      new DOMMatrixReadOnly(awayStyle.transform).b > 0.12 &&
-      getComputedStyle(homePlayer).animationName === 'none' &&
-      getComputedStyle(awayPlayer).animationName === 'none';
+    const homeAngle = new DOMMatrixReadOnly(homeStyle.transform).b;
+    const awayAngle = new DOMMatrixReadOnly(awayStyle.transform).b;
+    if (!overlay.classList.contains('faceoff-stick-jab-home') ||
+        !overlay.classList.contains('faceoff-stick-jab-away') ||
+        homeStyle.animationName !== 'faceoff-stick-jab-home' ||
+        awayStyle.animationName !== 'faceoff-stick-jab-away' ||
+        homeAngle >= -0.12 || awayAngle <= 0.12 ||
+        getComputedStyle(homePlayer).animationName !== 'none' ||
+        getComputedStyle(awayPlayer).animationName !== 'none') return false;
+    return { homeAngle, awayAngle };
   });
-  const [homeClash, awayClash] = await Promise.all([
-    layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b),
-    layers.awayStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b)
-  ]);
-  expect(homeClash).toBeLessThan(-0.12);
-  expect(awayClash).toBeGreaterThan(0.12);
+  const clashFrame = await clashHandle.jsonValue();
+  expect(clashFrame.homeAngle).toBeLessThan(-0.12);
+  expect(clashFrame.awayAngle).toBeGreaterThan(0.12);
   await page.screenshot({ path: testInfo.outputPath('faceoff-stick-clash.png'), fullPage: true });
 
-  // The earlier red jab expires first; Oslo's later jab remains visible for
-  // its own full duration, proving the animation timers are independent.
+  // Wait for both independent jab timers to return to neutral, then press
+  // Enter again to prove the blue stick can animate on its own.
   await page.waitForFunction(() => {
     const overlay = document.querySelector('#faceoff-overlay');
     return !overlay.classList.contains('faceoff-stick-jab-home') &&
-      overlay.classList.contains('faceoff-stick-jab-away');
+      !overlay.classList.contains('faceoff-stick-jab-away');
   });
+  await page.keyboard.press('Enter');
+  const blueOnlyHandle = await page.waitForFunction(() => {
+    const overlay = document.querySelector('#faceoff-overlay');
+    const homeStick = document.querySelector('.faceoff-stick-home');
+    const awayStick = document.querySelector('.faceoff-stick-away');
+    const homePlayer = document.querySelector('.faceoff-player-home');
+    const awayPlayer = document.querySelector('.faceoff-player-away');
+    const awayStyle = getComputedStyle(awayStick);
+    const awayAngle = new DOMMatrixReadOnly(awayStyle.transform).b;
+    if (!overlay.classList.contains('faceoff-stick-jab-away') ||
+        overlay.classList.contains('faceoff-stick-jab-home') ||
+        awayStyle.animationName !== 'faceoff-stick-jab-away' || awayAngle <= 0.12 ||
+        getComputedStyle(homeStick).animationName !== 'none' ||
+        getComputedStyle(homePlayer).animationName !== 'none' ||
+        getComputedStyle(awayPlayer).animationName !== 'none') return false;
+    return { awayAngle };
+  });
+  const blueOnlyFrame = await blueOnlyHandle.jsonValue();
+  expect(blueOnlyFrame.awayAngle).toBeGreaterThan(0.12);
   await page.screenshot({ path: testInfo.outputPath('faceoff-away-stick-jab.png'), fullPage: true });
   await page.waitForFunction(() =>
     !document.querySelector('#faceoff-overlay').classList.contains('faceoff-stick-jab-away')
   );
 
   const pushed = await snapshot(page);
-  expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
+  expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(3);
   expect(pushed.clock).toBe(300);
 
   const [fieldBox, lensBox, meterBox] = await Promise.all([
