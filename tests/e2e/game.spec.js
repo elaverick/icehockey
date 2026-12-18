@@ -51,23 +51,23 @@ test('face-off uses separate high-resolution players and animates only the stick
     const result = {
       width: bitmap.width,
       height: bitmap.height,
-      transparentBackground: alpha(50, 50),
-      homeHelmet: alpha(530, 100),
-      homeGrip: alpha(492, 510),
-      homePlayerHasNoLooseShaft: alpha(700, 750),
-      homeStickBlade: alpha(750, 1657),
-      awayHelmet: alpha(1187, 100),
-      awayGrip: alpha(1275, 520),
-      awayPlayerHasNoLooseShaft: alpha(987, 770),
-      awayStickBlade: alpha(987, 1657),
-      transparentStickCell: alpha(50, 937)
+      transparentBackground: alpha(20, 20),
+      homeHelmet: alpha(170, 32),
+      homeGrip: alpha(157, 163),
+      homePlayerHasNoLooseShaft: alpha(224, 240),
+      homeStickBlade: alpha(240, 531),
+      awayHelmet: alpha(380, 32),
+      awayGrip: alpha(408, 166),
+      awayPlayerHasNoLooseShaft: alpha(316, 247),
+      awayStickBlade: alpha(316, 531),
+      transparentStickCell: alpha(20, 304)
     };
     bitmap.close();
     return result;
   });
   expect(atlas).toEqual({
-    width: 1774,
-    height: 1774,
+    width: 568,
+    height: 568,
     transparentBackground: 0,
     homeHelmet: 255,
     homeGrip: 255,
