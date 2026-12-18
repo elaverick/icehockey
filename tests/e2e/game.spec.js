@@ -117,9 +117,13 @@ test('face-off uses separate high-resolution players and animates only the stick
   await expect(layers.awayStick).toHaveCSS('animation-name', 'none');
   await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
   await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
-  const homeJab = await layers.homeStick.evaluate((el) => getComputedStyle(el).transform);
+  await page.waitForFunction(() => {
+    const stick = document.querySelector('.faceoff-stick-home');
+    return new DOMMatrixReadOnly(getComputedStyle(stick).transform).b < -0.02;
+  });
+  const homeJab = await layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b);
   const awayStill = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
-  expect(homeJab).not.toBe('none');
+  expect(homeJab).toBeLessThan(-0.02);
   expect(awayStill).toBe('none');
   await page.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
 
@@ -132,9 +136,13 @@ test('face-off uses separate high-resolution players and animates only the stick
   await expect(layers.homeStick).toHaveCSS('animation-name', 'none');
   await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
   await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
-  const awayJab = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
+  await page.waitForFunction(() => {
+    const stick = document.querySelector('.faceoff-stick-away');
+    return new DOMMatrixReadOnly(getComputedStyle(stick).transform).b > 0.02;
+  });
+  const awayJab = await layers.awayStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b);
   const homeStill = await layers.homeStick.evaluate((el) => getComputedStyle(el).transform);
-  expect(awayJab).not.toBe('none');
+  expect(awayJab).toBeGreaterThan(0.02);
   expect(homeStill).toBe('none');
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
