@@ -110,34 +110,47 @@ test('face-off uses separate high-resolution players and animates only the stick
   await page.screenshot({ path: testInfo.outputPath('faceoff-layered-baseline.png'), fullPage: true });
 
   // Space is Portland's input: only the red stick should move; both players
-  // and Oslo's stick remain still.
+  // and Oslo's stick remain still. Check the live frame in one page evaluation
+  // so the short animation cannot expire between individual assertions.
   await page.keyboard.press(' ');
-  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-home/);
-  await expect(layers.homeStick).toHaveCSS('animation-name', 'faceoff-stick-jab-home');
-  await expect(layers.awayStick).toHaveCSS('animation-name', 'none');
-  await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
-  await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
   await page.waitForFunction(() => {
+    const overlay = document.querySelector('#faceoff-overlay');
     const stick = document.querySelector('.faceoff-stick-home');
-    return new DOMMatrixReadOnly(getComputedStyle(stick).transform).b < -0.12;
+    const awayStick = document.querySelector('.faceoff-stick-away');
+    const homePlayer = document.querySelector('.faceoff-player-home');
+    const awayPlayer = document.querySelector('.faceoff-player-away');
+    const style = getComputedStyle(stick);
+    return overlay.classList.contains('faceoff-stick-jab-home') &&
+      style.animationName === 'faceoff-stick-jab-home' &&
+      new DOMMatrixReadOnly(style.transform).b < -0.12 &&
+      getComputedStyle(awayStick).animationName === 'none' &&
+      getComputedStyle(homePlayer).animationName === 'none' &&
+      getComputedStyle(awayPlayer).animationName === 'none';
   });
   const homeJab = await layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b);
   const awayStill = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
   expect(homeJab).toBeLessThan(-0.12);
   expect(awayStill).toBe('none');
-  
+
   // Enter is Oslo's input. Press it while Portland's jab is still in flight:
   // both opposing shafts must be moving at once, without either body shifting.
   await page.keyboard.press('Enter');
-  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-home/);
-  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-away/);
-  await expect(layers.awayStick).toHaveCSS('animation-name', 'faceoff-stick-jab-away');
-  await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
-  await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
   await page.waitForFunction(() => {
-    const home = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.faceoff-stick-home')).transform).b;
-    const away = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.faceoff-stick-away')).transform).b;
-    return home < -0.12 && away > 0.12;
+    const overlay = document.querySelector('#faceoff-overlay');
+    const homeStick = document.querySelector('.faceoff-stick-home');
+    const awayStick = document.querySelector('.faceoff-stick-away');
+    const homePlayer = document.querySelector('.faceoff-player-home');
+    const awayPlayer = document.querySelector('.faceoff-player-away');
+    const homeStyle = getComputedStyle(homeStick);
+    const awayStyle = getComputedStyle(awayStick);
+    return overlay.classList.contains('faceoff-stick-jab-home') &&
+      overlay.classList.contains('faceoff-stick-jab-away') &&
+      homeStyle.animationName === 'faceoff-stick-jab-home' &&
+      awayStyle.animationName === 'faceoff-stick-jab-away' &&
+      new DOMMatrixReadOnly(homeStyle.transform).b < -0.12 &&
+      new DOMMatrixReadOnly(awayStyle.transform).b > 0.12 &&
+      getComputedStyle(homePlayer).animationName === 'none' &&
+      getComputedStyle(awayPlayer).animationName === 'none';
   });
   const [homeClash, awayClash] = await Promise.all([
     layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b),
