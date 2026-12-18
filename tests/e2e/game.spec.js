@@ -54,25 +54,27 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
     expect(contact.y).toBeGreaterThan(0.62);
     expect(contact.y).toBeLessThan(0.68);
   }
-  // Anchor rotation at each stick's handle end, positioned beside the player's upper outside edge.
+  // Measure the actual taped handle tips, not the CSS transform origins.
+  // They should sit forward and beside each player's torso, not at the waistband.
   const gripPoints = await page.locator('.faceoff-lens').evaluate((lens) => {
-    const box = lens.getBoundingClientRect();
+    const lensBox = lens.getBoundingClientRect();
     return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
-      const style = getComputedStyle(stick);
-      const [ox, oy] = style.transformOrigin.split(' ').map(parseFloat);
+      const stickBox = stick.getBoundingClientRect();
+      const away = stick.classList.contains('faceoff-stick-right');
+      const handleX = away ? 152 / 160 : 8 / 160;
       return {
-        side: stick.classList.contains('faceoff-stick-left') ? 'left' : 'right',
-        x: (stick.offsetLeft + ox) / box.width,
-        y: (stick.offsetTop + oy) / box.height
+        side: away ? 'right' : 'left',
+        x: (stickBox.left + stickBox.width * handleX - lensBox.left) / lensBox.width,
+        y: (stickBox.top + stickBox.height * (8 / 155) - lensBox.top) / lensBox.height
       };
     });
   });
   expect(gripPoints).toHaveLength(2);
   for (const grip of gripPoints) {
-    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.10 : 0.85);
-    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.18 : 0.96);
-    expect(grip.y).toBeGreaterThan(0.22);
-    expect(grip.y).toBeLessThan(0.28);
+    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.13 : 0.83);
+    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.18 : 0.88);
+    expect(grip.y).toBeGreaterThan(0.31);
+    expect(grip.y).toBeLessThan(0.37);
   }
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
