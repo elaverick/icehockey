@@ -27,8 +27,7 @@ test('face-off uses separate high-resolution players and animates only the stick
   await startGame(page, false);
   await expect(page.locator('#faceoff-overlay')).toBeVisible();
   const lens = page.locator('.faceoff-lens');
-  await page.waitForFunction(() => lensReady(), undefined, { timeout: 5000 });
-  function lensReady() { return document.querySelector('.faceoff-lens')?.dataset.artReady === 'true'; }
+  await page.waitForFunction(() => document.querySelector('.faceoff-lens')?.dataset.artReady === 'true', undefined, { timeout: 5000 });
 
   const layers = {
     homePlayer: page.locator('.faceoff-player-home'),
