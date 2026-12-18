@@ -7,7 +7,7 @@ async function loadFaceoffArtwork() {
   if (!response.ok) throw new Error(`Face-off artwork request failed: ${response.status}`);
   const blob = await response.blob();
   const bitmap = await createImageBitmap(blob);
-  if (bitmap.width !== 568 || bitmap.height !== 568) {
+  if (bitmap.width !== 320 || bitmap.height !== 320) {
     bitmap.close();
     throw new Error('Face-off atlas has unexpected dimensions.');
   }
