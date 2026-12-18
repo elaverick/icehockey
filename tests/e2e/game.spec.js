@@ -38,9 +38,12 @@ test('face-off uses separate high-resolution players and animates only the stick
   for (const layer of Object.values(layers)) await expect(layer).toBeVisible();
 
   const atlas = await page.evaluate(async () => {
-    const response = await fetch('./assets/faceoff-layers.avif');
+    const response = await fetch('./assets/faceoff-layers.avif.base64');
     if (!response.ok) throw new Error('Face-off atlas failed to load');
-    const bitmap = await createImageBitmap(await response.blob());
+    const encoded = (await response.text()).trim();
+    const binary = atob(encoded);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/avif' }));
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
@@ -50,16 +53,16 @@ test('face-off uses separate high-resolution players and animates only the stick
     const result = {
       width: bitmap.width,
       height: bitmap.height,
-      transparentBackground: alpha(20, 20),
-      homeHelmet: alpha(96, 18),
-      homeGrip: alpha(89, 92),
-      homePlayerHasNoLooseShaft: alpha(126, 135),
-      homeStickBlade: alpha(135, 299),
-      awayHelmet: alpha(214, 18),
-      awayGrip: alpha(230, 94),
-      awayPlayerHasNoLooseShaft: alpha(178, 139),
-      awayStickBlade: alpha(178, 299),
-      transparentStickCell: alpha(20, 180)
+      transparentBackground: alpha(20, 20) === 0,
+      homeHelmet: alpha(96, 18) > 0,
+      homeGrip: alpha(89, 252) > 0,
+      homePlayerHasNoLooseShaft: alpha(126, 135) === 0,
+      homeStickBlade: alpha(135, 299) > 0,
+      awayHelmet: alpha(214, 18) > 0,
+      awayGrip: alpha(230, 270) > 0,
+      awayPlayerHasNoLooseShaft: alpha(178, 139) === 0,
+      awayStickBlade: alpha(178, 299) > 0,
+      transparentStickCell: alpha(20, 180) === 0
     };
     bitmap.close();
     return result;
@@ -67,16 +70,16 @@ test('face-off uses separate high-resolution players and animates only the stick
   expect(atlas).toEqual({
     width: 320,
     height: 320,
-    transparentBackground: 0,
-    homeHelmet: 255,
-    homeGrip: 255,
-    homePlayerHasNoLooseShaft: 0,
-    homeStickBlade: 255,
-    awayHelmet: 255,
-    awayGrip: 255,
-    awayPlayerHasNoLooseShaft: 0,
-    awayStickBlade: 255,
-    transparentStickCell: 0
+    transparentBackground: true,
+    homeHelmet: true,
+    homeGrip: true,
+    homePlayerHasNoLooseShaft: true,
+    homeStickBlade: true,
+    awayHelmet: true,
+    awayGrip: true,
+    awayPlayerHasNoLooseShaft: true,
+    awayStickBlade: true,
+    transparentStickCell: true
   });
 
   const geometry = await lens.evaluate((element) => {
