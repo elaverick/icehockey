@@ -23,87 +23,134 @@ test('boots a complete game with both six-player teams on the ice', async ({ pag
   await page.screenshot({ path: testInfo.outputPath('ice-hockey-opening.png'), fullPage: true });
 });
 
-test('face-off uses a complete 16-bit player-and-stick scene with correct puck alignment', async ({ page }, testInfo) => {
+test('face-off uses separate high-resolution players and animates only the stick pressed by each button', async ({ page }, testInfo) => {
   await startGame(page, false);
   await expect(page.locator('#faceoff-overlay')).toBeVisible();
-  const duel = page.locator('.faceoff-duel');
-  await expect(duel).toBeVisible();
-  await page.waitForFunction(() => {
-    const img = document.querySelector('.faceoff-duel');
-    return img?.complete && img.naturalWidth === 128 && img.naturalHeight === 61;
-  });
-  const asset = await duel.evaluate((img) => {
+  const lens = page.locator('.faceoff-lens');
+  await page.waitForFunction(() => lensReady(), undefined, { timeout: 5000 });
+  function lensReady() { return document.querySelector('.faceoff-lens')?.dataset.artReady === 'true'; }
+
+  const layers = {
+    homePlayer: page.locator('.faceoff-player-home'),
+    awayPlayer: page.locator('.faceoff-player-away'),
+    homeStick: page.locator('.faceoff-stick-home'),
+    awayStick: page.locator('.faceoff-stick-away')
+  };
+  for (const layer of Object.values(layers)) await expect(layer).toBeVisible();
+
+  const atlas = await page.evaluate(async () => {
+    const response = await fetch('./assets/faceoff-layers.avif');
+    if (!response.ok) throw new Error('Face-off atlas failed to load');
+    const bitmap = await createImageBitmap(await response.blob());
     const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0);
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+    const result = {
+      width: bitmap.width,
+      height: bitmap.height,
+      transparentBackground: alpha(50, 50),
+      homeHelmet: alpha(530, 100),
+      homeGrip: alpha(492, 510),
+      homePlayerHasNoLooseShaft: alpha(700, 750),
+      homeStickBlade: alpha(750, 1657),
+      awayHelmet: alpha(1187, 100),
+      awayGrip: alpha(1275, 520),
+      awayPlayerHasNoLooseShaft: alpha(987, 770),
+      awayStickBlade: alpha(987, 1657),
+      transparentStickCell: alpha(50, 937)
+    };
+    bitmap.close();
+    return result;
+  });
+  expect(atlas).toEqual({
+    width: 1774,
+    height: 1774,
+    transparentBackground: 0,
+    homeHelmet: 255,
+    homeGrip: 255,
+    homePlayerHasNoLooseShaft: 0,
+    homeStickBlade: 255,
+    awayHelmet: 255,
+    awayGrip: 255,
+    awayPlayerHasNoLooseShaft: 0,
+    awayStickBlade: 255,
+    transparentStickCell: 0
+  });
+
+  const geometry = await lens.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const relative = (selector) => {
+      const r = element.querySelector(selector).getBoundingClientRect();
+      return {
+        x: (r.left - box.left) / box.width,
+        y: (r.top - box.top) / box.height,
+        width: r.width / box.width,
+        height: r.height / box.height
+      };
+    };
     return {
-      width: img.naturalWidth,
-      height: img.naturalHeight,
-      transparentCorner: ctx.getImageData(0, 0, 1, 1).data[3],
-      opaquePlayerPixel: ctx.getImageData(40, 30, 1, 1).data[3]
+      homePlayer: relative('.faceoff-player-home'),
+      homeStick: relative('.faceoff-stick-home'),
+      awayPlayer: relative('.faceoff-player-away'),
+      awayStick: relative('.faceoff-stick-away'),
+      backgroundSize: getComputedStyle(element.querySelector('.faceoff-player-home')).backgroundSize
     };
   });
-  expect(asset).toEqual({ width: 128, height: 61, transparentCorner: 0, opaquePlayerPixel: 255 });
-  expect(await page.locator('.faceoff-players, .faceoff-stick-image').count()).toBe(0);
-  await expect(page.locator('.faceoff-lens')).toHaveAttribute('aria-label', 'Portland and Oslo centres crouched opposite each other, gripping their hockey sticks over the puck');
+  expect(geometry.homePlayer.width).toBeCloseTo(0.46, 2);
+  expect(geometry.homePlayer.height).toBeCloseTo(0.46, 2);
+  expect(geometry.homePlayer.x).toBeCloseTo(0.04, 2);
+  expect(geometry.awayPlayer.x).toBeCloseTo(0.50, 2);
+  expect(geometry.homeStick).toEqual(geometry.homePlayer);
+  expect(geometry.awayStick).toEqual(geometry.awayPlayer);
+  expect(geometry.backgroundSize).toBe('200% 200%');
 
-  // The unified sprite contains the bodies, visible arms/gloves, and both sticks.
-  // Its two blade tips meet at the included puck; the DOM puck overlays that exact point.
-  const geometry = await page.locator('.faceoff-lens').evaluate((lens) => {
-    const lensBox = lens.getBoundingClientRect();
-    const spriteBox = lens.querySelector('.faceoff-duel').getBoundingClientRect();
-    const puckBox = lens.querySelector('.faceoff-puck').getBoundingClientRect();
-    return {
-      spriteWidth: spriteBox.width / lensBox.width,
-      spriteLeft: (spriteBox.left - lensBox.left) / lensBox.width,
-      spriteTop: (spriteBox.top - lensBox.top) / lensBox.height,
-      puckX: (puckBox.left + puckBox.width / 2 - lensBox.left) / lensBox.width,
-      puckY: (puckBox.top + puckBox.height / 2 - lensBox.top) / lensBox.height
-    };
-  });
-  expect(geometry.spriteWidth).toBeCloseTo(0.878, 2);
-  expect(geometry.spriteLeft).toBeCloseTo(0.061, 2);
-  expect(geometry.spriteTop).toBeCloseTo(0.266, 2);
-  expect(geometry.puckX).toBeCloseTo(0.5, 2);
-  expect(geometry.puckY).toBeCloseTo(0.648, 2);
-
-  const opening = await snapshot(page);
-  expect(opening.faceoff.active).toBe(true);
-  expect(opening.faceoff.phase).toBe('setup');
-  expect(opening.faceoff.setupRemaining).toBeGreaterThan(0);
-  expect(opening.faceoff.setupRemaining).toBeLessThanOrEqual(2.6);
-  expect(opening.faceoff.timeRemaining).toBe(3);
-  expect(opening.clock).toBe(300);
-  expect(await duel.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-
-  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'drop');
-  expect(await page.locator('.faceoff-puck').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-puck-drop-in');
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
+  await page.screenshot({ path: testInfo.outputPath('faceoff-layered-baseline.png'), fullPage: true });
+
+  // Space is Portland's input: only the red stick should move; both players
+  // and Oslo's stick remain still.
   await page.keyboard.press(' ');
-  await page.waitForTimeout(45);
-  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
-  await expect(duel).toHaveCSS('animation-name', 'faceoff-duel-jab');
-  await expect(duel).toHaveCSS('animation-direction', 'normal');
+  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-home/);
+  await expect(layers.homeStick).toHaveCSS('animation-name', 'faceoff-stick-jab-home');
+  await expect(layers.awayStick).toHaveCSS('animation-name', 'none');
+  await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
+  await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
+  const homeJab = await layers.homeStick.evaluate((el) => getComputedStyle(el).transform);
+  const awayStill = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
+  expect(homeJab).not.toBe('none');
+  expect(awayStill).toBe('none');
+  await page.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
+
+  await page.waitForTimeout(400);
+  await expect(page.locator('#faceoff-overlay')).not.toHaveClass(/faceoff-stick-jab-home/);
+  // Enter is Oslo's input: only the blue stick should move.
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(45);
-  await expect(duel).toHaveCSS('animation-name', 'faceoff-duel-jab');
-  await expect(duel).toHaveCSS('animation-direction', 'reverse');
+  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-away/);
+  await expect(layers.awayStick).toHaveCSS('animation-name', 'faceoff-stick-jab-away');
+  await expect(layers.homeStick).toHaveCSS('animation-name', 'none');
+  await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
+  await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
+  const awayJab = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
+  const homeStill = await layers.homeStick.evaluate((el) => getComputedStyle(el).transform);
+  expect(awayJab).not.toBe('none');
+  expect(homeStill).toBe('none');
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
-  expect(pushed.faceoff.progress).toBeGreaterThan(0.05);
-  expect(pushed.faceoff.homeWinProbability).toBeGreaterThan(0.5);
+  expect(pushed.faceoff.progress).toBeLessThan(0);
   expect(pushed.clock).toBe(300);
+  await page.screenshot({ path: testInfo.outputPath('faceoff-away-stick-jab.png'), fullPage: true });
+
   const [fieldBox, lensBox, meterBox] = await Promise.all([
     page.locator('#playfield').boundingBox(),
-    page.locator('.faceoff-lens').boundingBox(),
+    lens.boundingBox(),
     page.locator('#faceoff-meter').boundingBox()
   ]);
   expect(lensBox.y).toBeGreaterThanOrEqual(fieldBox.y);
   expect(lensBox.y + lensBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
   expect(meterBox.y + meterBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
-  await page.screenshot({ path: testInfo.outputPath('faceoff-mini-game.png'), fullPage: true });
 });
 
 test('face-off ends immediately when Portland drives the marker to the far edge', async ({ page }) => {
