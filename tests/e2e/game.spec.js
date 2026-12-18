@@ -127,23 +127,36 @@ test('face-off uses separate high-resolution players and animates only the stick
   expect(awayStill).toBe('none');
   await page.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
 
-  await page.waitForTimeout(400);
-  await expect(page.locator('#faceoff-overlay')).not.toHaveClass(/faceoff-stick-jab-home/);
-  // Enter is Oslo's input: only the blue stick should move.
+  // Enter is Oslo's input. Press it while Portland's jab is still in flight:
+  // both opposing shafts must be moving at once, without either body shifting.
+  await page.waitForTimeout(80);
   await page.keyboard.press('Enter');
+  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-home/);
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-away/);
   await expect(layers.awayStick).toHaveCSS('animation-name', 'faceoff-stick-jab-away');
-  await expect(layers.homeStick).toHaveCSS('animation-name', 'none');
   await expect(layers.homePlayer).toHaveCSS('animation-name', 'none');
   await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
   await page.waitForFunction(() => {
-    const stick = document.querySelector('.faceoff-stick-away');
-    return new DOMMatrixReadOnly(getComputedStyle(stick).transform).b > 0.02;
+    const home = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.faceoff-stick-home')).transform).b;
+    const away = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.faceoff-stick-away')).transform).b;
+    return home < -0.02 && away > 0.02;
   });
-  const awayJab = await layers.awayStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b);
-  const homeStill = await layers.homeStick.evaluate((el) => getComputedStyle(el).transform);
-  expect(awayJab).toBeGreaterThan(0.02);
-  expect(homeStill).toBe('none');
+  const [homeClash, awayClash] = await Promise.all([
+    layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b),
+    layers.awayStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b)
+  ]);
+  expect(homeClash).toBeLessThan(-0.02);
+  expect(awayClash).toBeGreaterThan(0.02);
+  await page.screenshot({ path: testInfo.outputPath('faceoff-stick-clash.png'), fullPage: true });
+
+  // The earlier red jab expires first; Oslo's later jab remains visible for
+  // its own full duration, proving the animation timers are independent.
+  await page.waitForTimeout(280);
+  await expect(page.locator('#faceoff-overlay')).not.toHaveClass(/faceoff-stick-jab-home/);
+  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-away/);
+  await page.waitForTimeout(100);
+  await expect(page.locator('#faceoff-overlay')).not.toHaveClass(/faceoff-stick-jab-away/);
+
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
   expect(pushed.clock).toBe(300);
