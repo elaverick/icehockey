@@ -129,7 +129,6 @@ test('face-off uses separate high-resolution players and animates only the stick
   });
   const redOnlyFrame = await redOnlyHandle.jsonValue();
   expect(redOnlyFrame.homeAngle).toBeLessThan(-0.12);
-  await page.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
 
   // Enter arrives while the red jab is still held at contact. The two sticks
   // now strike together, rotating in opposite directions; player bodies stay still.
@@ -192,6 +191,32 @@ test('face-off uses separate high-resolution players and animates only the stick
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(3);
   expect(pushed.clock).toBe(300);
+
+  // Capture the red-only response on a second page. This keeps the main-page
+  // red jab alive long enough for Enter to meet it in the clash screenshot.
+  const redOnlyPage = await page.context().newPage();
+  await startGame(redOnlyPage, false);
+  await redOnlyPage.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
+  await redOnlyPage.keyboard.press(' ');
+  const redOnlyHandle = await redOnlyPage.waitForFunction(() => {
+    const overlay = document.querySelector('#faceoff-overlay');
+    const homeStick = document.querySelector('.faceoff-stick-home');
+    const awayStick = document.querySelector('.faceoff-stick-away');
+    const homePlayer = document.querySelector('.faceoff-player-home');
+    const awayPlayer = document.querySelector('.faceoff-player-away');
+    const homeStyle = getComputedStyle(homeStick);
+    const homeAngle = new DOMMatrixReadOnly(homeStyle.transform).b;
+    if (!overlay.classList.contains('faceoff-stick-jab-home') ||
+        homeStyle.animationName !== 'faceoff-stick-jab-home' || homeAngle >= -0.12 ||
+        getComputedStyle(awayStick).animationName !== 'none' ||
+        getComputedStyle(homePlayer).animationName !== 'none' ||
+        getComputedStyle(awayPlayer).animationName !== 'none') return false;
+    return { homeAngle };
+  });
+  const redOnlyFrame = await redOnlyHandle.jsonValue();
+  expect(redOnlyFrame.homeAngle).toBeLessThan(-0.12);
+  await redOnlyPage.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
+  await redOnlyPage.close();
 
   const [fieldBox, lensBox, meterBox] = await Promise.all([
     page.locator('#playfield').boundingBox(),
