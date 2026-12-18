@@ -47,6 +47,7 @@ test('face-off uses a complete 16-bit player-and-stick scene with correct puck a
   });
   expect(asset).toEqual({ width: 128, height: 61, transparentCorner: 0, opaquePlayerPixel: 255 });
   expect(await page.locator('.faceoff-players, .faceoff-stick-image').count()).toBe(0);
+  await expect(page.locator('.faceoff-lens')).toHaveAttribute('aria-label', 'Portland and Oslo centres crouched opposite each other, gripping their hockey sticks over the puck');
 
   // The unified sprite contains the bodies, visible arms/gloves, and both sticks.
   // Its two blade tips meet at the included puck; the DOM puck overlays that exact point.
