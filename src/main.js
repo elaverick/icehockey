@@ -88,7 +88,7 @@ let calloutTimer = 3.8;
 let faceoffCountdown = 0;
 const faceoff = {
   active: false, phase: 'idle', timeRemaining: 0, setupRemaining: 0,
-  dropRemaining: 0, tapAnimationTimer: 0, progress: 0,
+  dropRemaining: 0, homeStickJabTimer: 0, awayStickJabTimer: 0, progress: 0,
   taps: 0, winnerTeam: null, resultTimer: 0
 };
 let manualSelectTimer = 0;
@@ -201,7 +201,8 @@ function resetFaceoff(celebrate = false) {
   faceoff.phase = 'setup';
   faceoff.setupRemaining = 2 + Math.random() * 0.6;
   faceoff.dropRemaining = 0;
-  faceoff.tapAnimationTimer = 0;
+  faceoff.homeStickJabTimer = 0;
+  faceoff.awayStickJabTimer = 0;
   faceoff.timeRemaining = FACEOFF_DURATION_SECONDS;
   faceoff.progress = 0;
   faceoff.taps = 0;
@@ -297,10 +298,17 @@ function completeFaceoff() {
 
 function triggerFaceoffStickJab(homePressed, awayPressed) {
   if (!homePressed && !awayPressed) return;
-  faceoff.tapAnimationTimer = 0.34;
-  // Restart each stick independently so the feedback follows the actual button,
-  // not a shared wobble or an alternating approximation of who pressed.
-  ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
+
+  // Each side owns its timer and CSS class. A fast opposite-side tap must not
+  // cancel the first stick: both can jab together when the players clash.
+  if (homePressed) {
+    faceoff.homeStickJabTimer = 0.34;
+    ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home');
+  }
+  if (awayPressed) {
+    faceoff.awayStickJabTimer = 0.34;
+    ui.faceoffOverlay.classList.remove('faceoff-stick-jab-away');
+  }
   void ui.faceoffOverlay.offsetWidth;
   if (homePressed) ui.faceoffOverlay.classList.add('faceoff-stick-jab-home');
   if (awayPressed) ui.faceoffOverlay.classList.add('faceoff-stick-jab-away');
@@ -308,9 +316,13 @@ function triggerFaceoffStickJab(homePressed, awayPressed) {
 
 function updateFaceoff(dt, input) {
   const buttonPressed = Boolean(input.actionPressed || input.contextualPressed);
-  if (faceoff.tapAnimationTimer > 0) {
-    faceoff.tapAnimationTimer = Math.max(0, faceoff.tapAnimationTimer - dt);
-    if (faceoff.tapAnimationTimer === 0) ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
+  if (faceoff.homeStickJabTimer > 0) {
+    faceoff.homeStickJabTimer = Math.max(0, faceoff.homeStickJabTimer - dt);
+    if (faceoff.homeStickJabTimer === 0) ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home');
+  }
+  if (faceoff.awayStickJabTimer > 0) {
+    faceoff.awayStickJabTimer = Math.max(0, faceoff.awayStickJabTimer - dt);
+    if (faceoff.awayStickJabTimer === 0) ui.faceoffOverlay.classList.remove('faceoff-stick-jab-away');
   }
 
   if (faceoff.phase === 'setup') {
@@ -320,7 +332,8 @@ function updateFaceoff(dt, input) {
     if (faceoff.setupRemaining <= 0) {
       faceoff.phase = 'drop';
       faceoff.dropRemaining = 0.28;
-      faceoff.tapAnimationTimer = 0;
+      faceoff.homeStickJabTimer = 0;
+  faceoff.awayStickJabTimer = 0;
       ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
     }
   } else if (faceoff.phase === 'drop') {
