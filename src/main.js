@@ -333,7 +333,7 @@ function updateFaceoff(dt, input) {
       faceoff.phase = 'drop';
       faceoff.dropRemaining = 0.28;
       faceoff.homeStickJabTimer = 0;
-  faceoff.awayStickJabTimer = 0;
+      faceoff.awayStickJabTimer = 0;
       ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
     }
   } else if (faceoff.phase === 'drop') {
