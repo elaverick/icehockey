@@ -23,72 +23,59 @@ test('boots a complete game with both six-player teams on the ice', async ({ pag
   await page.screenshot({ path: testInfo.outputPath('ice-hockey-opening.png'), fullPage: true });
 });
 
-test('face-off mini-game shows the close-up, animated sticks and live team meter', async ({ page }, testInfo) => {
+test('face-off uses a complete 16-bit player-and-stick scene with correct puck alignment', async ({ page }, testInfo) => {
   await startGame(page, false);
   await expect(page.locator('#faceoff-overlay')).toBeVisible();
-  await page.waitForFunction(() => { const imgs = [...document.querySelectorAll('.faceoff-players, .faceoff-stick-image')]; return imgs.length === 3 && imgs.every((img) => img.complete && img.naturalWidth > 0); });
-  const spriteSize = await page.locator('.faceoff-players').evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
-  expect(spriteSize).toEqual({ width: 192, height: 92 });
-  const playerScaleX = await page.locator('.faceoff-players').evaluate((img) => Number(getComputedStyle(img).transform.split('(')[1].split(',')[0]));
-  expect(playerScaleX).toBeCloseTo(1.0, 2);
-  const stickSpriteSize = await page.locator('.faceoff-stick-image').first().evaluate((img) => ({ width: img.naturalWidth, height: img.naturalHeight }));
-  expect(stickSpriteSize).toEqual({ width: 160, height: 155 });
-  // The blade contact points must sit either side of the puck, not at the edge of the lens.
-  const bladeContacts = await page.locator('.faceoff-lens').evaluate((lens) => {
-    const lensBox = lens.getBoundingClientRect();
-    return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
-      const box = stick.getBoundingClientRect();
-      const away = stick.classList.contains('faceoff-stick-right');
-      const xInSprite = away ? (8 / 160) : (152 / 160);
-      return {
-        side: away ? 'right' : 'left',
-        x: (box.left + box.width * xInSprite - lensBox.left) / lensBox.width,
-        y: (box.top + box.height * (139 / 155) - lensBox.top) / lensBox.height
-      };
-    });
+  const duel = page.locator('.faceoff-duel');
+  await expect(duel).toBeVisible();
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.faceoff-duel');
+    return img?.complete && img.naturalWidth === 128 && img.naturalHeight === 61;
   });
-  expect(bladeContacts).toHaveLength(2);
-  for (const contact of bladeContacts) {
-    expect(contact.x).toBeGreaterThan(contact.side === 'left' ? 0.44 : 0.50);
-    expect(contact.x).toBeLessThan(contact.side === 'left' ? 0.50 : 0.56);
-    expect(contact.y).toBeGreaterThan(0.62);
-    expect(contact.y).toBeLessThan(0.68);
-  }
-  // Measure the actual taped handle tips, not the CSS transform origins.
-  // They should sit forward and beside each player's torso, not at the waistband.
-  const gripPoints = await page.locator('.faceoff-lens').evaluate((lens) => {
-    const lensBox = lens.getBoundingClientRect();
-    return [...lens.querySelectorAll('.faceoff-stick-image')].map((stick) => {
-      const stickBox = stick.getBoundingClientRect();
-      const away = stick.classList.contains('faceoff-stick-right');
-      const handleX = away ? 152 / 160 : 8 / 160;
-      return {
-        side: away ? 'right' : 'left',
-        x: (stickBox.left + stickBox.width * handleX - lensBox.left) / lensBox.width,
-        y: (stickBox.top + stickBox.height * (8 / 155) - lensBox.top) / lensBox.height
-      };
-    });
+  const asset = await duel.evaluate((img) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    return {
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      transparentCorner: ctx.getImageData(0, 0, 1, 1).data[3],
+      opaquePlayerPixel: ctx.getImageData(40, 30, 1, 1).data[3]
+    };
   });
-  expect(gripPoints).toHaveLength(2);
-  for (const grip of gripPoints) {
-    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.13 : 0.83);
-    expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.18 : 0.88);
-    expect(grip.y).toBeGreaterThan(0.31);
-    expect(grip.y).toBeLessThan(0.37);
-  }
+  expect(asset).toEqual({ width: 128, height: 61, transparentCorner: 0, opaquePlayerPixel: 255 });
+  expect(await page.locator('.faceoff-players, .faceoff-stick-image').count()).toBe(0);
+
+  // The unified sprite contains the bodies, visible arms/gloves, and both sticks.
+  // Its two blade tips meet at the included puck; the DOM puck overlays that exact point.
+  const geometry = await page.locator('.faceoff-lens').evaluate((lens) => {
+    const lensBox = lens.getBoundingClientRect();
+    const spriteBox = lens.querySelector('.faceoff-duel').getBoundingClientRect();
+    const puckBox = lens.querySelector('.faceoff-puck').getBoundingClientRect();
+    return {
+      spriteWidth: spriteBox.width / lensBox.width,
+      spriteLeft: (spriteBox.left - lensBox.left) / lensBox.width,
+      spriteTop: (spriteBox.top - lensBox.top) / lensBox.height,
+      puckX: (puckBox.left + puckBox.width / 2 - lensBox.left) / lensBox.width,
+      puckY: (puckBox.top + puckBox.height / 2 - lensBox.top) / lensBox.height
+    };
+  });
+  expect(geometry.spriteWidth).toBeCloseTo(0.92, 2);
+  expect(geometry.spriteLeft).toBeCloseTo(0.04, 2);
+  expect(geometry.spriteTop).toBeCloseTo(0.255, 2);
+  expect(geometry.puckX).toBeCloseTo(0.5, 2);
+  expect(geometry.puckY).toBeCloseTo(0.655, 2);
+
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
   expect(opening.faceoff.phase).toBe('setup');
-  // The setup timer starts before the sprite finishes loading; assert it is still active.\n  expect(opening.faceoff.setupRemaining).toBeGreaterThan(0);
+  expect(opening.faceoff.setupRemaining).toBeGreaterThan(0);
   expect(opening.faceoff.setupRemaining).toBeLessThanOrEqual(2.6);
   expect(opening.faceoff.timeRemaining).toBe(3);
   expect(opening.clock).toBe(300);
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  // The away sprite is mirrored in its artwork, so neither stick needs a CSS scale.
-  const horizontalScale = (el) => el.evaluate((node) => getComputedStyle(node).scale);
-  expect(await horizontalScale(page.locator('.faceoff-stick-left'))).toBe('none');
-  expect(await horizontalScale(page.locator('.faceoff-stick-right'))).toBe('none');
+  expect(await duel.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
 
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'drop');
   expect(await page.locator('.faceoff-puck').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-puck-drop-in');
@@ -96,14 +83,12 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   await page.keyboard.press(' ');
   await page.waitForTimeout(45);
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-tap/);
-  expect(await page.locator('.faceoff-stick-left').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-left-jab');
-  expect(await page.locator('.faceoff-stick-right').evaluate((el) => getComputedStyle(el).animationName)).toBe('faceoff-stick-right-jab');
-  await expect(page.locator('.faceoff-stick-left')).toHaveCSS('animation-delay', '0s');
-  await expect(page.locator('.faceoff-stick-right')).toHaveCSS('animation-delay', '0.08s');
+  await expect(duel).toHaveCSS('animation-name', 'faceoff-duel-jab');
+  await expect(duel).toHaveCSS('animation-direction', 'normal');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(45);
-  await expect(page.locator('.faceoff-stick-left')).toHaveCSS('animation-delay', '0.08s');
-  await expect(page.locator('.faceoff-stick-right')).toHaveCSS('animation-delay', '0s');
+  await expect(duel).toHaveCSS('animation-name', 'faceoff-duel-jab');
+  await expect(duel).toHaveCSS('animation-direction', 'reverse');
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
   expect(pushed.faceoff.progress).toBeGreaterThan(0.05);

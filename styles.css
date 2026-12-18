@@ -12,14 +12,10 @@
 .faceoff-outer-ring{width:92%;height:92%}
 .faceoff-inner-ring{width:38%;height:38%;border-color:#f7ffffb0;border-width:2px}
 .faceoff-centre-line{position:absolute;left:50%;top:0;height:100%;width:2px;transform:translateX(-50%);background:#e84e5a4d}
-.faceoff-players{position:absolute;z-index:1;width:112%;height:auto;max-width:none;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;filter:drop-shadow(0 6px 2px #1b39412b)}
-.faceoff-stick-image{position:absolute;z-index:2;top:32%;width:38%;height:auto;image-rendering:pixelated;shape-rendering:crispEdges;pointer-events:none;filter:drop-shadow(0 1px 1px #13274488)}
-.faceoff-stick-left{left:13.2%;transform-origin:5% 5%}
-.faceoff-stick-right{left:50%;transform-origin:95% 5%}
-@keyframes faceoff-stick-left-jab{0%{transform:rotate(0)}32%{transform:rotate(-2deg) translate(1px,0)}60%{transform:rotate(-.5deg) translate(0,0)}100%{transform:rotate(0)}}
-@keyframes faceoff-stick-right-jab{0%{transform:rotate(0)}32%{transform:rotate(2deg) translate(-1px,0)}60%{transform:rotate(.5deg) translate(0,0)}100%{transform:rotate(0)}}
-.faceoff-puck{position:absolute;z-index:3;left:50%;top:65%;width:23px;height:12px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(180deg,#596171 0 25%,#101724 26% 100%);border:2px solid #080e18;box-shadow:0 3px 0 #050912,0 5px 7px #162b3c77}
-.faceoff-puck-glint{position:absolute;z-index:3;left:calc(50% - 5px);top:calc(65% - 3px);width:7px;height:2px;border-radius:50%;background:#d7e1e8;opacity:.75}
+.faceoff-duel{position:absolute;z-index:2;width:92%;height:auto;max-width:none;left:50%;top:25.5%;transform:translateX(-50%);image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 3px 2px #1b394125)}
+
+.faceoff-puck{position:absolute;z-index:3;left:50%;top:65.5%;width:23px;height:12px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(180deg,#596171 0 25%,#101724 26% 100%);border:2px solid #080e18;box-shadow:0 3px 0 #050912,0 5px 7px #162b3c77}
+.faceoff-puck-glint{position:absolute;z-index:3;left:calc(50% - 5px);top:calc(65.5% - 3px);width:7px;height:2px;border-radius:50%;background:#d7e1e8;opacity:.75}
 .faceoff-score-line{width:min(520px,96%);display:flex;align-items:center;justify-content:center;gap:15px;text-shadow:0 2px 5px #07152b}
 .faceoff-score-line strong{font-size:clamp(15px,2vw,22px);letter-spacing:1.2px;color:#fff6e4}
 .faceoff-clock{min-width:55px;padding:5px 8px;border:1px solid #edc96b;border-radius:5px;background:#112341;color:#ffdf80;font:700 17px 'Courier New',monospace;box-shadow:0 2px 0 #070f20}
@@ -41,13 +37,11 @@
 @media(max-width:800px){.faceoff-overlay{padding:6px}.faceoff-stage{gap:7px}.faceoff-lens{width:clamp(240px,36vw,300px)}.faceoff-score-line{gap:8px}.faceoff-team-labels{font-size:8px}.faceoff-meter{height:20px}}
 @media(max-width:520px){.faceoff-lens{width:min(64vw,250px)}.faceoff-score-line strong{font-size:14px}.faceoff-clock{font-size:14px;min-width:48px}.faceoff-hint{font-size:9px;letter-spacing:1.4px}}
 
-/* Face-off sticks stay still until a tap. Each tap produces a brief, alternating jab. */
-.faceoff-stick-left,.faceoff-stick-right{animation:none}
-.faceoff-overlay.faceoff-tap[data-phase="setup"] .faceoff-stick-left{animation:faceoff-stick-left-jab .28s cubic-bezier(.2,.8,.2,1) both}
-.faceoff-overlay.faceoff-tap[data-phase="setup"] .faceoff-stick-right{animation:faceoff-stick-right-jab .31s cubic-bezier(.2,.8,.2,1) .08s both}
-.faceoff-overlay.faceoff-tap[data-phase="active"] .faceoff-stick-left{animation:faceoff-stick-left-jab .28s cubic-bezier(.2,.8,.2,1) both}
-.faceoff-overlay.faceoff-tap[data-phase="active"] .faceoff-stick-right{animation:faceoff-stick-right-jab .31s cubic-bezier(.2,.8,.2,1) .08s both}
-.faceoff-overlay.faceoff-tap.faceoff-away-first[data-phase="active"] .faceoff-stick-left{animation-delay:.08s}
-.faceoff-overlay.faceoff-tap.faceoff-away-first[data-phase="active"] .faceoff-stick-right{animation-delay:0s}
+/* The complete player-and-stick sprite moves as one physical pose on each tap. */
+.faceoff-duel{animation:none}
+.faceoff-overlay.faceoff-tap[data-phase="setup"] .faceoff-duel{animation:faceoff-duel-jab .28s cubic-bezier(.2,.8,.2,1) both}
+.faceoff-overlay.faceoff-tap[data-phase="active"] .faceoff-duel{animation:faceoff-duel-jab .28s cubic-bezier(.2,.8,.2,1) both}
+.faceoff-overlay.faceoff-tap.faceoff-away-first[data-phase="active"] .faceoff-duel{animation-direction:reverse}
+@keyframes faceoff-duel-jab{0%{transform:translateX(-50%) translateY(0)}35%{transform:translateX(-50%) translateY(1.5px)}70%{transform:translateX(-50%) translateY(-.5px)}100%{transform:translateX(-50%) translateY(0)}}
 .faceoff-overlay[data-phase="drop"] .faceoff-puck{animation:faceoff-puck-drop-in .28s cubic-bezier(.2,.8,.25,1) both}
 @keyframes faceoff-puck-drop-in{from{transform:translate(-50%,-190%) scale(.78);opacity:.65}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
