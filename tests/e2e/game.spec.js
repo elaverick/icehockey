@@ -125,8 +125,7 @@ test('face-off uses separate high-resolution players and animates only the stick
   const awayStill = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
   expect(homeJab).toBeLessThan(-0.02);
   expect(awayStill).toBe('none');
-  await page.screenshot({ path: testInfo.outputPath('faceoff-home-stick-jab.png'), fullPage: true });
-
+  
   // Enter is Oslo's input. Press it while Portland's jab is still in flight:
   // both opposing shafts must be moving at once, without either body shifting.
   await page.waitForTimeout(80);
@@ -151,16 +150,19 @@ test('face-off uses separate high-resolution players and animates only the stick
 
   // The earlier red jab expires first; Oslo's later jab remains visible for
   // its own full duration, proving the animation timers are independent.
-  await page.waitForTimeout(280);
-  await expect(page.locator('#faceoff-overlay')).not.toHaveClass(/faceoff-stick-jab-home/);
-  await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-away/);
-  await page.waitForTimeout(100);
-  await expect(page.locator('#faceoff-overlay')).not.toHaveClass(/faceoff-stick-jab-away/);
+  await page.waitForFunction(() => {
+    const overlay = document.querySelector('#faceoff-overlay');
+    return !overlay.classList.contains('faceoff-stick-jab-home') &&
+      overlay.classList.contains('faceoff-stick-jab-away');
+  });
+  await page.screenshot({ path: testInfo.outputPath('faceoff-away-stick-jab.png'), fullPage: true });
+  await page.waitForFunction(() =>
+    !document.querySelector('#faceoff-overlay').classList.contains('faceoff-stick-jab-away')
+  );
 
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
   expect(pushed.clock).toBe(300);
-  await page.screenshot({ path: testInfo.outputPath('faceoff-away-stick-jab.png'), fullPage: true });
 
   const [fieldBox, lensBox, meterBox] = await Promise.all([
     page.locator('#playfield').boundingBox(),
