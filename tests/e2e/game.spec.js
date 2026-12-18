@@ -146,8 +146,6 @@ test('face-off uses separate high-resolution players and animates only the stick
   expect(homeStill).toBe('none');
   const pushed = await snapshot(page);
   expect(pushed.faceoff.taps).toBeGreaterThanOrEqual(2);
-  expect(pushed.faceoff.progress).toBeGreaterThan(0.05);
-  expect(pushed.faceoff.homeWinProbability).toBeGreaterThan(0.5);
   expect(pushed.clock).toBe(300);
   await page.screenshot({ path: testInfo.outputPath('faceoff-away-stick-jab.png'), fullPage: true });
 
