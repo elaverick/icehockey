@@ -119,11 +119,11 @@ test('face-off uses separate high-resolution players and animates only the stick
   await expect(layers.awayPlayer).toHaveCSS('animation-name', 'none');
   await page.waitForFunction(() => {
     const stick = document.querySelector('.faceoff-stick-home');
-    return new DOMMatrixReadOnly(getComputedStyle(stick).transform).b < -0.02;
+    return new DOMMatrixReadOnly(getComputedStyle(stick).transform).b < -0.12;
   });
   const homeJab = await layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b);
   const awayStill = await layers.awayStick.evaluate((el) => getComputedStyle(el).transform);
-  expect(homeJab).toBeLessThan(-0.02);
+  expect(homeJab).toBeLessThan(-0.12);
   expect(awayStill).toBe('none');
   
   // Enter is Oslo's input. Press it while Portland's jab is still in flight:
@@ -138,14 +138,14 @@ test('face-off uses separate high-resolution players and animates only the stick
   await page.waitForFunction(() => {
     const home = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.faceoff-stick-home')).transform).b;
     const away = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.faceoff-stick-away')).transform).b;
-    return home < -0.02 && away > 0.02;
+    return home < -0.12 && away > 0.12;
   });
   const [homeClash, awayClash] = await Promise.all([
     layers.homeStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b),
     layers.awayStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b)
   ]);
-  expect(homeClash).toBeLessThan(-0.02);
-  expect(awayClash).toBeGreaterThan(0.02);
+  expect(homeClash).toBeLessThan(-0.12);
+  expect(awayClash).toBeGreaterThan(0.12;
   await page.screenshot({ path: testInfo.outputPath('faceoff-stick-clash.png'), fullPage: true });
 
   // The earlier red jab expires first; Oslo's later jab remains visible for
