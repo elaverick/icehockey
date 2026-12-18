@@ -8,6 +8,7 @@
   <title>ICE HOCKEY — Arcade League</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="faceoff-art.css">
 </head>
 <body>
   <main class="cabinet" id="cabinet">
@@ -43,7 +44,10 @@
               <div class="faceoff-outer-ring"></div>
               <div class="faceoff-centre-line"></div>
               <div class="faceoff-inner-ring"></div>
-              <img class="faceoff-duel" src="./assets/faceoff-duel.png" alt="">
+              <div class="faceoff-art-layer faceoff-stick faceoff-stick-home" aria-hidden="true"></div>
+              <div class="faceoff-art-layer faceoff-stick faceoff-stick-away" aria-hidden="true"></div>
+              <div class="faceoff-art-layer faceoff-player faceoff-player-home" aria-hidden="true"></div>
+              <div class="faceoff-art-layer faceoff-player faceoff-player-away" aria-hidden="true"></div>
               <div class="faceoff-puck" aria-hidden="true"></div>
               <div class="faceoff-puck-glint" aria-hidden="true"></div>
             </div>
@@ -82,5 +86,6 @@
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/faceoff-art.js"></script>
 </body>
 </html>
