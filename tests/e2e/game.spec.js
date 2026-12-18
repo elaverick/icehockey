@@ -128,7 +128,6 @@ test('face-off uses separate high-resolution players and animates only the stick
   
   // Enter is Oslo's input. Press it while Portland's jab is still in flight:
   // both opposing shafts must be moving at once, without either body shifting.
-  await page.waitForTimeout(80);
   await page.keyboard.press('Enter');
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-home/);
   await expect(page.locator('#faceoff-overlay')).toHaveClass(/faceoff-stick-jab-away/);
@@ -145,7 +144,7 @@ test('face-off uses separate high-resolution players and animates only the stick
     layers.awayStick.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).b)
   ]);
   expect(homeClash).toBeLessThan(-0.12);
-  expect(awayClash).toBeGreaterThan(0.12;
+  expect(awayClash).toBeGreaterThan(0.12);
   await page.screenshot({ path: testInfo.outputPath('faceoff-stick-clash.png'), fullPage: true });
 
   // The earlier red jab expires first; Oslo's later jab remains visible for
