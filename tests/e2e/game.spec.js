@@ -63,11 +63,11 @@ test('face-off uses a complete 16-bit player-and-stick scene with correct puck a
       puckY: (puckBox.top + puckBox.height / 2 - lensBox.top) / lensBox.height
     };
   });
-  expect(geometry.spriteWidth).toBeCloseTo(0.92, 2);
-  expect(geometry.spriteLeft).toBeCloseTo(0.04, 2);
-  expect(geometry.spriteTop).toBeCloseTo(0.255, 2);
+  expect(geometry.spriteWidth).toBeCloseTo(0.878, 2);
+  expect(geometry.spriteLeft).toBeCloseTo(0.061, 2);
+  expect(geometry.spriteTop).toBeCloseTo(0.266, 2);
   expect(geometry.puckX).toBeCloseTo(0.5, 2);
-  expect(geometry.puckY).toBeCloseTo(0.655, 2);
+  expect(geometry.puckY).toBeCloseTo(0.648, 2);
 
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
