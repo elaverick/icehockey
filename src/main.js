@@ -212,7 +212,7 @@ function resetFaceoff(celebrate = false) {
   camera.y = WORLD.centreY;
   ui.faceoffOverlay.classList.remove('hidden');
   ui.faceoffOverlay.dataset.phase = 'setup';
-  ui.faceoffOverlay.classList.remove('faceoff-tap', 'faceoff-away-first');
+  ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
   ui.callout.classList.add('fade');
   syncFaceoffUI();
   if (celebrate) {
@@ -295,31 +295,33 @@ function completeFaceoff() {
   syncHud(true);
 }
 
-function triggerFaceoffStickJab(awayFirst = false) {
+function triggerFaceoffStickJab(homePressed, awayPressed) {
+  if (!homePressed && !awayPressed) return;
   faceoff.tapAnimationTimer = 0.34;
-  ui.faceoffOverlay.classList.toggle('faceoff-away-first', awayFirst);
-  // Restart the one-shot CSS animation for rapid successive inputs.
-  ui.faceoffOverlay.classList.remove('faceoff-tap');
+  // Restart each stick independently so the feedback follows the actual button,
+  // not a shared wobble or an alternating approximation of who pressed.
+  ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
   void ui.faceoffOverlay.offsetWidth;
-  ui.faceoffOverlay.classList.add('faceoff-tap');
+  if (homePressed) ui.faceoffOverlay.classList.add('faceoff-stick-jab-home');
+  if (awayPressed) ui.faceoffOverlay.classList.add('faceoff-stick-jab-away');
 }
 
 function updateFaceoff(dt, input) {
   const buttonPressed = Boolean(input.actionPressed || input.contextualPressed);
   if (faceoff.tapAnimationTimer > 0) {
     faceoff.tapAnimationTimer = Math.max(0, faceoff.tapAnimationTimer - dt);
-    if (faceoff.tapAnimationTimer === 0) ui.faceoffOverlay.classList.remove('faceoff-tap');
+    if (faceoff.tapAnimationTimer === 0) ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
   }
 
   if (faceoff.phase === 'setup') {
-    if (buttonPressed) triggerFaceoffStickJab(false);
+    if (buttonPressed) triggerFaceoffStickJab(Boolean(input.actionPressed), Boolean(input.contextualPressed));
     faceoff.setupRemaining = Math.max(0, faceoff.setupRemaining - dt);
     faceoffCountdown = faceoff.setupRemaining + faceoff.dropRemaining + faceoff.timeRemaining;
     if (faceoff.setupRemaining <= 0) {
       faceoff.phase = 'drop';
       faceoff.dropRemaining = 0.28;
       faceoff.tapAnimationTimer = 0;
-      ui.faceoffOverlay.classList.remove('faceoff-tap', 'faceoff-away-first');
+      ui.faceoffOverlay.classList.remove('faceoff-stick-jab-home', 'faceoff-stick-jab-away');
     }
   } else if (faceoff.phase === 'drop') {
     faceoff.dropRemaining = Math.max(0, faceoff.dropRemaining - dt);
@@ -331,8 +333,7 @@ function updateFaceoff(dt, input) {
   } else if (faceoff.phase === 'active') {
     if (buttonPressed) {
       faceoff.taps += 1;
-      // Alternate which player's stick leads each jab instead of making them wobble in unison.
-      triggerFaceoffStickJab(faceoff.taps % 2 === 0);
+      triggerFaceoffStickJab(Boolean(input.actionPressed), Boolean(input.contextualPressed));
     }
     faceoff.progress = updateFaceoffAdvantage(faceoff.progress, dt, buttonPressed);
     faceoff.timeRemaining = Math.max(0, faceoff.timeRemaining - dt);
