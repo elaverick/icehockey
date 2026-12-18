@@ -47,6 +47,7 @@ test('face-off uses a complete 16-bit player-and-stick scene with correct puck a
   });
   expect(asset).toEqual({ width: 128, height: 61, transparentCorner: 0, opaquePlayerPixel: 255 });
   expect(await page.locator('.faceoff-players, .faceoff-stick-image').count()).toBe(0);
+  await expect(page.locator('.faceoff-lens')).toHaveAttribute('aria-label', 'Portland and Oslo centres crouched opposite each other, gripping their hockey sticks over the puck');
 
   // The unified sprite contains the bodies, visible arms/gloves, and both sticks.
   // Its two blade tips meet at the included puck; the DOM puck overlays that exact point.
@@ -62,11 +63,11 @@ test('face-off uses a complete 16-bit player-and-stick scene with correct puck a
       puckY: (puckBox.top + puckBox.height / 2 - lensBox.top) / lensBox.height
     };
   });
-  expect(geometry.spriteWidth).toBeCloseTo(0.92, 2);
-  expect(geometry.spriteLeft).toBeCloseTo(0.04, 2);
-  expect(geometry.spriteTop).toBeCloseTo(0.255, 2);
+  expect(geometry.spriteWidth).toBeCloseTo(0.878, 2);
+  expect(geometry.spriteLeft).toBeCloseTo(0.061, 2);
+  expect(geometry.spriteTop).toBeCloseTo(0.266, 2);
   expect(geometry.puckX).toBeCloseTo(0.5, 2);
-  expect(geometry.puckY).toBeCloseTo(0.655, 2);
+  expect(geometry.puckY).toBeCloseTo(0.648, 2);
 
   const opening = await snapshot(page);
   expect(opening.faceoff.active).toBe(true);
