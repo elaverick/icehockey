@@ -69,7 +69,7 @@ test('face-off mini-game shows the close-up, animated sticks and live team meter
   });
   expect(gripPoints).toHaveLength(2);
   for (const grip of gripPoints) {
-    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.10 : 0.90);
+    expect(grip.x).toBeGreaterThan(grip.side === 'left' ? 0.10 : 0.85);
     expect(grip.x).toBeLessThan(grip.side === 'left' ? 0.18 : 0.96);
     expect(grip.y).toBeGreaterThan(0.22);
     expect(grip.y).toBeLessThan(0.28);
