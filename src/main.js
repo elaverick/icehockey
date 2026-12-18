@@ -95,6 +95,8 @@ let manualSelectTimer = 0;
 let checkCooldown = 0;
 let successfulChecks = 0;
 let checkAttempts = 0;
+let passCount = 0;
+let lastPassActorId = null;
 let actionReleaseCount = 0;
 let lastActionRelease = null;
 let lastCheckAttempt = null;
@@ -634,6 +636,8 @@ function passPuck(actor) {
   const velocity = shotVelocity(direction.x, direction.y, 0.94, 560);
   setPlayerAnimationState(actor, 'shoot', 0.28);
   releasePuck(actor, velocity, 'pass');
+  passCount += 1;
+  lastPassActorId = actor.id;
   playSfx('pass');
 }
 
@@ -1577,7 +1581,7 @@ function getSnapshot() {
     })),
     selectedPosition: (() => { const p = findPlayer(selectedPlayerId); return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null; })(),
     puck: { x: Math.round(puck.x), y: Math.round(puck.y), vx: Math.round(puck.vx), vy: Math.round(puck.vy), owner: puck.owner, lastTouchTeam: puck.lastTouchTeam, lastShotType: puck.lastShot?.type ?? null },
-    successfulChecks, checkAttempts, actionReleaseCount,
+    successfulChecks, checkAttempts, actionReleaseCount, passCount, lastPassActorId,
     lastActionRelease, lastCheckAttempt,
     faceoffCountdown: Number(faceoffCountdown.toFixed(3)),
     checkCooldown: Number(checkCooldown.toFixed(3)),
