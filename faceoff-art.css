@@ -22,11 +22,11 @@
 .faceoff-stick{z-index:2}
 .faceoff-stick-home{
   left:17.8%;top:45.278%;width:37.904%;
-  transform-origin:55.5% 57.5%;
+  transform-origin:55.5% 42.2%;
 }
 .faceoff-stick-away{
   left:47.24%;top:45.278%;width:36.616%;
-  transform-origin:43.7% 69%;
+  transform-origin:43.7% 50.5%;
 }
 .faceoff-wrist{z-index:3}
 .faceoff-wrist-home-upper{

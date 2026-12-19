@@ -59,6 +59,8 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
   ]) {
     expect(await glove.getAttribute('src')).toContain('faceoff-glove-');
   }
+  expect(await parts.homeStick.evaluate((image) => [image.naturalWidth, image.naturalHeight])).toEqual([118, 102]);
+  expect(await parts.awayStick.evaluate((image) => [image.naturalWidth, image.naturalHeight])).toEqual([114, 101]);
 
   const geometry = await lens.evaluate((element) => {
     const layout = element.querySelector('.faceoff-art-layout');
