@@ -11,8 +11,8 @@
   pointer-events:none;
   will-change:transform;
 }
+.faceoff-player{z-index:1}
 .faceoff-stick{z-index:2}
-.faceoff-player{z-index:3}
 .faceoff-stick-home,.faceoff-player-home{left:4%}
 .faceoff-stick-away,.faceoff-player-away{left:50%}
 .faceoff-player-home{background-position:0 0}
