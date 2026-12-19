@@ -49,10 +49,10 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
     images.every((image) => image instanceof HTMLImageElement &&
       image.complete && image.naturalWidth > 0 && image.naturalHeight > 0)
   )).toBe(true);
-  expect(await parts.homePlayer.getAttribute('src')).toContain('faceoff-player-red-body.webp');
-  expect(await parts.awayPlayer.getAttribute('src')).toContain('faceoff-player-blue-body.webp');
-  expect(await parts.homeStick.getAttribute('src')).toContain('faceoff-stick-red.webp');
-  expect(await parts.awayStick.getAttribute('src')).toContain('faceoff-stick-blue.webp');
+  expect(await parts.homePlayer.getAttribute('src')).toContain('faceoff-player-red-body.png');
+  expect(await parts.awayPlayer.getAttribute('src')).toContain('faceoff-player-blue-body.png');
+  expect(await parts.homeStick.getAttribute('src')).toContain('faceoff-stick-red.png');
+  expect(await parts.awayStick.getAttribute('src')).toContain('faceoff-stick-blue.png');
   for (const glove of [
     parts.homeUpperGlove, parts.homeLowerGlove,
     parts.awayUpperGlove, parts.awayLowerGlove
