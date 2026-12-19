@@ -23,91 +23,70 @@ test('boots a complete game with both six-player teams on the ice', async ({ pag
   await page.screenshot({ path: testInfo.outputPath('ice-hockey-opening.png'), fullPage: true });
 });
 
-test('face-off uses separate high-resolution players and animates only the stick pressed by each button', async ({ page }, testInfo) => {
+test('face-off composes separate players, sticks and four sleeve-aligned gloves', async ({ page }, testInfo) => {
   await startGame(page, false);
   await expect(page.locator('#faceoff-overlay')).toBeVisible();
   const lens = page.locator('.faceoff-lens');
-  await page.waitForFunction(() => document.querySelector('.faceoff-lens')?.dataset.artReady === 'true', undefined, { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector('.faceoff-lens')?.dataset.artReady;
+    return status === 'true' || status === 'error';
+  }, undefined, { timeout: 10000 });
+  expect(await lens.getAttribute('data-art-ready')).toBe('true');
 
-  const layers = {
+  const parts = {
     homePlayer: page.locator('.faceoff-player-home'),
     awayPlayer: page.locator('.faceoff-player-away'),
     homeStick: page.locator('.faceoff-stick-home'),
-    awayStick: page.locator('.faceoff-stick-away')
+    awayStick: page.locator('.faceoff-stick-away'),
+    homeUpperGlove: page.locator('.faceoff-wrist-home-upper'),
+    homeLowerGlove: page.locator('.faceoff-wrist-home-lower'),
+    awayUpperGlove: page.locator('.faceoff-wrist-away-upper'),
+    awayLowerGlove: page.locator('.faceoff-wrist-away-lower')
   };
-  for (const layer of Object.values(layers)) await expect(layer).toBeVisible();
-
-  const atlas = await page.evaluate(async () => {
-    const response = await fetch('./assets/faceoff-layers.avif.base64');
-    if (!response.ok) throw new Error('Face-off atlas failed to load');
-    const encoded = (await response.text()).trim();
-    const binary = atob(encoded);
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/avif' }));
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(bitmap, 0, 0);
-    const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
-    const result = {
-      width: bitmap.width,
-      height: bitmap.height,
-      transparentBackground: alpha(20, 20) === 0,
-      homeHelmet: alpha(96, 18) > 0,
-      homeGrip: alpha(89, 252) > 0,
-      homePlayerHasNoLooseShaft: alpha(126, 135) === 0,
-      homeStickBlade: alpha(135, 299) > 0,
-      awayHelmet: alpha(214, 18) > 0,
-      awayGrip: alpha(230, 270) > 0,
-      awayPlayerHasNoLooseShaft: alpha(178, 139) === 0,
-      awayStickBlade: alpha(178, 299) > 0,
-      transparentStickCell: alpha(20, 180) === 0
-    };
-    bitmap.close();
-    return result;
-  });
-  expect(atlas).toEqual({
-    width: 320,
-    height: 320,
-    transparentBackground: true,
-    homeHelmet: true,
-    homeGrip: true,
-    homePlayerHasNoLooseShaft: true,
-    homeStickBlade: true,
-    awayHelmet: true,
-    awayGrip: true,
-    awayPlayerHasNoLooseShaft: true,
-    awayStickBlade: true,
-    transparentStickCell: true
-  });
+  expect(await lens.locator('.faceoff-art-piece').count()).toBe(8);
+  for (const part of Object.values(parts)) await expect(part).toBeVisible();
+  for (const stick of [parts.homeStick, parts.awayStick]) {
+    await expect.poll(() => stick.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+  }
 
   const geometry = await lens.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const relative = (selector) => {
-      const r = element.querySelector(selector).getBoundingClientRect();
+      const node = element.querySelector(selector);
+      const rect = node.getBoundingClientRect();
       return {
-        x: (r.left - box.left) / box.width,
-        y: (r.top - box.top) / box.height,
-        width: r.width / box.width,
-        height: r.height / box.height
+        x: (rect.left - box.left) / box.width,
+        y: (rect.top - box.top) / box.height,
+        width: rect.width / box.width,
+        height: rect.height / box.height,
+        z: Number(getComputedStyle(node).zIndex)
       };
     };
     return {
       homePlayer: relative('.faceoff-player-home'),
-      homeStick: relative('.faceoff-stick-home'),
       awayPlayer: relative('.faceoff-player-away'),
+      homeStick: relative('.faceoff-stick-home'),
       awayStick: relative('.faceoff-stick-away'),
-      backgroundSize: getComputedStyle(element.querySelector('.faceoff-player-home')).backgroundSize
+      homeUpperGlove: relative('.faceoff-wrist-home-upper'),
+      homeLowerGlove: relative('.faceoff-wrist-home-lower'),
+      awayUpperGlove: relative('.faceoff-wrist-away-upper'),
+      awayLowerGlove: relative('.faceoff-wrist-away-lower')
     };
   });
-  expect(geometry.homePlayer.width).toBeCloseTo(0.439, 2);
-  expect(geometry.homePlayer.height).toBeCloseTo(0.439, 2);
-  expect(geometry.homePlayer.x).toBeCloseTo(0.061, 2);
-  expect(geometry.awayPlayer.x).toBeCloseTo(0.50, 2);
-  expect(geometry.homeStick).toEqual(geometry.homePlayer);
-  expect(geometry.awayStick).toEqual(geometry.awayPlayer);
-  expect(geometry.backgroundSize).toBe('200% 200%');
+  expect(geometry.homePlayer.x).toBeCloseTo(0.0584, 2);
+  expect(geometry.awayPlayer.x).toBeCloseTo(0.5202, 2);
+  expect(geometry.homeStick.x).toBeCloseTo(0.178, 2);
+  expect(geometry.awayStick.x).toBeCloseTo(0.4724, 2);
+  expect(geometry.homeUpperGlove.x).toBeCloseTo(0.1366, 2);
+  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.29208, 2);
+  expect(geometry.awayUpperGlove.x).toBeCloseTo(0.7392, 2);
+  expect(geometry.awayLowerGlove.x).toBeCloseTo(0.56256, 2);
+  expect([geometry.homePlayer.z, geometry.awayPlayer.z]).toEqual([1,1]);
+  expect([geometry.homeStick.z, geometry.awayStick.z]).toEqual([2,2]);
+  expect([
+    geometry.homeUpperGlove.z,geometry.homeLowerGlove.z,
+    geometry.awayUpperGlove.z,geometry.awayLowerGlove.z
+  ]).toEqual([3,3,3,3]);
 
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.screenshot({ path: testInfo.outputPath('faceoff-layered-baseline.png'), fullPage: true });
