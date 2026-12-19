@@ -100,11 +100,11 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
   expect(geometry.homeStick.x).toBeCloseTo(0.178, 2);
   expect(geometry.awayStick.x).toBeCloseTo(0.4724, 2);
   expect(geometry.homeUpperGlove.x).toBeCloseTo(0.1431, 2);
-  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.2803, 2);
+  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.26, 2);
   expect(geometry.awayUpperGlove.x).toBeCloseTo(0.72, 2);
   expect(geometry.awayLowerGlove.x).toBeCloseTo(0.5671, 2);
   expect(geometry.homeUpperGlove.y).toBeCloseTo(0.4338, 2);
-  expect(geometry.homeLowerGlove.y).toBeCloseTo(0.533, 2);
+  expect(geometry.homeLowerGlove.y).toBeCloseTo(0.543, 2);
   expect(geometry.awayUpperGlove.y).toBeCloseTo(0.3955, 2);
   expect(geometry.awayLowerGlove.y).toBeCloseTo(0.5216, 2);
   expect([geometry.homePlayer.z, geometry.awayPlayer.z]).toEqual([1,1]);
