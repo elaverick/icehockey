@@ -24,15 +24,12 @@ try {
   }
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'setup');
 
-  // A few early taps show the stick animation without moving the advantage meter.
-  await page.keyboard.press(' ');
-  await page.waitForTimeout(180);
-  await page.keyboard.press('Enter');
-
+  // Let the face-off reach the drop naturally. Early setup taps are timing-sensitive
+  // and can race the input cooldown, making the capture fail before the contest begins.
   await page.waitForFunction(
     () => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'drop',
     undefined,
-    { timeout: 4000 }
+    { timeout: 10000 }
   );
   await page.waitForFunction(
     () => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'active',
