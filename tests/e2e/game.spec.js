@@ -57,10 +57,9 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
       const rect = node.getBoundingClientRect();
       return {
         // offsetLeft/Top report the layout anchor, excluding the SVG's visual rotation.
-        x: node.offsetLeft / layout.clientWidth,
-        y: node.offsetTop / layout.clientHeight,
-        width: node.offsetWidth / layout.clientWidth,
-        height: node.offsetHeight / layout.clientHeight,
+        // Computed CSS coordinates work for both HTML image/div layers and SVG gloves.
+        x: parseFloat(getComputedStyle(node).left) / layoutBox.width,
+        y: parseFloat(getComputedStyle(node).top) / layoutBox.height,
         z: Number(getComputedStyle(node).zIndex),
         visual: {
           left: (rect.left - layoutBox.left) / layoutBox.width,
