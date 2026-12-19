@@ -50,16 +50,24 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
   }
 
   const geometry = await lens.evaluate((element) => {
-    const box = element.getBoundingClientRect();
+    const layout = element.querySelector('.faceoff-art-layout');
+    const layoutBox = layout.getBoundingClientRect();
     const relative = (selector) => {
       const node = element.querySelector(selector);
       const rect = node.getBoundingClientRect();
       return {
-        x: (rect.left - box.left) / box.width,
-        y: (rect.top - box.top) / box.height,
-        width: rect.width / box.width,
-        height: rect.height / box.height,
-        z: Number(getComputedStyle(node).zIndex)
+        // offsetLeft/Top report the layout anchor, excluding the SVG's visual rotation.
+        x: node.offsetLeft / layout.clientWidth,
+        y: node.offsetTop / layout.clientHeight,
+        width: node.offsetWidth / layout.clientWidth,
+        height: node.offsetHeight / layout.clientHeight,
+        z: Number(getComputedStyle(node).zIndex),
+        visual: {
+          left: (rect.left - layoutBox.left) / layoutBox.width,
+          top: (rect.top - layoutBox.top) / layoutBox.height,
+          right: (rect.right - layoutBox.left) / layoutBox.width,
+          bottom: (rect.bottom - layoutBox.top) / layoutBox.height
+        }
       };
     };
     return {
@@ -87,6 +95,20 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
     geometry.homeUpperGlove.z,geometry.homeLowerGlove.z,
     geometry.awayUpperGlove.z,geometry.awayLowerGlove.z
   ]).toEqual([3,3,3,3]);
+
+  // Rotated glove artwork must remain anchored over its own player's sleeve area.
+  const gloveCentresInsidePlayers = [
+    [geometry.homeUpperGlove, geometry.homePlayer],
+    [geometry.homeLowerGlove, geometry.homePlayer],
+    [geometry.awayUpperGlove, geometry.awayPlayer],
+    [geometry.awayLowerGlove, geometry.awayPlayer]
+  ].every(([glove, player]) => {
+    const centreX = (glove.visual.left + glove.visual.right) / 2;
+    const centreY = (glove.visual.top + glove.visual.bottom) / 2;
+    return centreX > player.visual.left && centreX < player.visual.right &&
+      centreY > player.visual.top && centreY < player.visual.bottom;
+  });
+  expect(gloveCentresInsidePlayers).toBe(true);
 
   await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().faceoff.phase === 'active');
   await page.screenshot({ path: testInfo.outputPath('faceoff-layered-baseline.png'), fullPage: true });

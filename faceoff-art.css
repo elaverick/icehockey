@@ -1,6 +1,6 @@
 /* Engine-composited face-off artwork. Player bodies, gloves and sticks
    are separate elements so the grip can be positioned without stretching a sprite. */
-.faceoff-art-layout{position:absolute;inset:0;pointer-events:none}
+.faceoff-art-layout{position:absolute;inset:-7px;pointer-events:none}
 .faceoff-art-piece{
   position:absolute;
   display:block;
@@ -36,7 +36,7 @@
   z-index:3;
   color:#b72f40;
 }
-.faceoff-wrist-home-upper{left:14.87%;top:42.616%;width:12.144%;aspect-ratio:132 / 138;transform:rotate(-14deg)}
+.faceoff-wrist-home-upper{left:13.66%;top:42.616%;width:12.144%;aspect-ratio:132 / 138;transform:rotate(-14deg)}
 .faceoff-wrist-home-lower{left:29.208%;top:52.72%;width:14.352%;aspect-ratio:156 / 143;transform:rotate(12deg)}
 .faceoff-wrist-away-upper{left:73.92%;top:42.524%;width:12.788%;aspect-ratio:139 / 144;color:#4058b8;transform:scaleX(-1) rotate(-14deg)}
 .faceoff-wrist-away-lower{left:56.256%;top:52.812%;width:14.352%;aspect-ratio:156 / 146;color:#4058b8;transform:scaleX(-1) rotate(12deg)}

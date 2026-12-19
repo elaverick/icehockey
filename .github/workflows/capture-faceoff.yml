@@ -2,6 +2,9 @@ name: Capture face-off animation
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/faceoff-independent-stick-animation
 
 permissions:
   contents: read
