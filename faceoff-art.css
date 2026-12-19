@@ -1,35 +1,50 @@
-/* Independent face-off player and stick layers in a 320x320 atlas.
-   Corresponding player and stick cells share coordinates and glove anchors. */
-.faceoff-art-layer{
+/* Engine-composited face-off artwork. Player bodies, gloves and sticks
+   are separate elements so the grip can be positioned without stretching a sprite. */
+.faceoff-art-layout{position:absolute;inset:-7px;pointer-events:none}
+.faceoff-art-piece{
   position:absolute;
-  top:25.5%;
-  width:46%;
-  aspect-ratio:1;
-  background-repeat:no-repeat;
-  background-size:200% 200%;
+  display:block;
+  height:auto;
+  max-width:none;
   image-rendering:pixelated;
+  object-fit:contain;
   pointer-events:none;
+  user-select:none;
+  -webkit-user-drag:none;
   will-change:transform;
 }
-.faceoff-player{z-index:1}
+.faceoff-player{
+  z-index:1;
+  top:27.8%;
+  background-image:url('./assets/faceoff-players.png');
+  background-repeat:no-repeat;
+  background-size:200% 100%;
+  aspect-ratio:462 / 549;
+}
+.faceoff-player-home{left:5.84%;width:42.504%;background-position:left top}
+.faceoff-player-away{left:52.024%;width:42.136%;background-position:right top}
 .faceoff-stick{z-index:2}
-.faceoff-stick-home,.faceoff-player-home{left:4%}
-.faceoff-stick-away,.faceoff-player-away{left:50%}
-.faceoff-player-home{background-position:0 0}
-.faceoff-player-away{background-position:100% 0}
 .faceoff-stick-home{
-  background-position:0 100%;
+  left:17.8%;top:45.278%;width:37.904%;
   transform-origin:55.5% 57.5%;
 }
 .faceoff-stick-away{
-  background-position:100% 100%;
+  left:47.24%;top:45.278%;width:36.616%;
   transform-origin:43.7% 69%;
 }
+.faceoff-wrist{
+  z-index:3;
+  color:#b72f40;
+}
+.faceoff-wrist-home-upper{left:13.66%;top:42.616%;width:12.144%;aspect-ratio:132 / 138;transform:rotate(-14deg)}
+.faceoff-wrist-home-lower{left:29.208%;top:52.72%;width:14.352%;aspect-ratio:156 / 143;transform:rotate(12deg)}
+.faceoff-wrist-away-upper{left:73.92%;top:42.524%;width:12.788%;aspect-ratio:139 / 144;color:#4058b8;transform:scaleX(-1) rotate(-14deg)}
+.faceoff-wrist-away-lower{left:56.256%;top:52.812%;width:14.352%;aspect-ratio:156 / 146;color:#4058b8;transform:scaleX(-1) rotate(12deg)}
 .faceoff-puck{z-index:4}
 .faceoff-puck-glint{z-index:5}
 
-/* Space drives Portland's red stick. Enter drives Oslo's blue stick.
-   The bodies stay planted; only the stick pivots at its gripping glove. */
+/* Space drives Portland's red stick; Enter drives Oslo's blue stick.
+   Only the stick pivots: both players and all four separate glove pieces stay still. */
 .faceoff-overlay.faceoff-stick-jab-home .faceoff-stick-home{
   animation:faceoff-stick-jab-home .60s cubic-bezier(.2,.8,.2,1) both;
 }
@@ -38,11 +53,11 @@
 }
 @keyframes faceoff-stick-jab-home{
   0%,100%{transform:rotate(0)}
-  10%,85%{transform:rotate(-18deg)}
-  95%{transform:rotate(3deg)}
+  10%,85%{transform:rotate(-12deg)}
+  95%{transform:rotate(2deg)}
 }
 @keyframes faceoff-stick-jab-away{
   0%,100%{transform:rotate(0)}
-  10%,85%{transform:rotate(18deg)}
-  95%{transform:rotate(-3deg)}
+  10%,85%{transform:rotate(12deg)}
+  95%{transform:rotate(-2deg)}
 }
