@@ -14,6 +14,14 @@ const page = await context.newPage();
 try {
   await page.goto(process.env.GAME_URL ?? 'http://127.0.0.1:4173');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForFunction(() => {
+    const status = document.querySelector('.faceoff-lens')?.dataset.artReady;
+    return status === 'true' || status === 'error';
+  }, undefined, { timeout: 10000 });
+  const artworkStatus = await page.locator('.faceoff-lens').getAttribute('data-art-ready');
+  if (artworkStatus !== 'true') {
+    throw new Error(`Face-off art failed to load: ${artworkStatus}`);
+  }
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'setup');
 
   // A few early taps show the stick animation without moving the advantage meter.
