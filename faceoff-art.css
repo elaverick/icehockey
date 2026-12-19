@@ -1,0 +1,48 @@
+/* Independent face-off player and stick layers in a 320x320 atlas.
+   Corresponding player and stick cells share coordinates and glove anchors. */
+.faceoff-art-layer{
+  position:absolute;
+  top:25.5%;
+  width:46%;
+  aspect-ratio:1;
+  background-repeat:no-repeat;
+  background-size:200% 200%;
+  image-rendering:pixelated;
+  pointer-events:none;
+  will-change:transform;
+}
+.faceoff-player{z-index:1}
+.faceoff-stick{z-index:2}
+.faceoff-stick-home,.faceoff-player-home{left:4%}
+.faceoff-stick-away,.faceoff-player-away{left:50%}
+.faceoff-player-home{background-position:0 0}
+.faceoff-player-away{background-position:100% 0}
+.faceoff-stick-home{
+  background-position:0 100%;
+  transform-origin:55.5% 57.5%;
+}
+.faceoff-stick-away{
+  background-position:100% 100%;
+  transform-origin:43.7% 69%;
+}
+.faceoff-puck{z-index:4}
+.faceoff-puck-glint{z-index:5}
+
+/* Space drives Portland's red stick. Enter drives Oslo's blue stick.
+   The bodies stay planted; only the stick pivots at its gripping glove. */
+.faceoff-overlay.faceoff-stick-jab-home .faceoff-stick-home{
+  animation:faceoff-stick-jab-home .60s cubic-bezier(.2,.8,.2,1) both;
+}
+.faceoff-overlay.faceoff-stick-jab-away .faceoff-stick-away{
+  animation:faceoff-stick-jab-away .60s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes faceoff-stick-jab-home{
+  0%,100%{transform:rotate(0)}
+  10%,85%{transform:rotate(-18deg)}
+  95%{transform:rotate(3deg)}
+}
+@keyframes faceoff-stick-jab-away{
+  0%,100%{transform:rotate(0)}
+  10%,85%{transform:rotate(18deg)}
+  95%{transform:rotate(-3deg)}
+}
