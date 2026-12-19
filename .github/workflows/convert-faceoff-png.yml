@@ -39,14 +39,14 @@ jobs:
           from PIL import Image
 
           assets = {
-              "faceoff-player-red-body": (462, 549),
-              "faceoff-player-blue-body": (458, 549),
-              "faceoff-stick-red": (412, 261),
-              "faceoff-stick-blue": (398, 259),
-              "faceoff-glove-red-upper": (132, 138),
-              "faceoff-glove-red-lower": (156, 143),
-              "faceoff-glove-blue-upper": (139, 144),
-              "faceoff-glove-blue-lower": (156, 146),
+              "faceoff-player-red-body": (132, 157),
+              "faceoff-player-blue-body": (131, 157),
+              "faceoff-stick-red": (118, 75),
+              "faceoff-stick-blue": (114, 74),
+              "faceoff-glove-red-upper": (38, 40),
+              "faceoff-glove-red-lower": (44, 40),
+              "faceoff-glove-blue-upper": (40, 41),
+              "faceoff-glove-blue-lower": (44, 41),
           }
           source_commit = os.environ["SOURCE_COMMIT"]
 
