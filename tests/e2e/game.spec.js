@@ -45,8 +45,19 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
   };
   expect(await lens.locator('.faceoff-art-piece').count()).toBe(8);
   for (const part of Object.values(parts)) await expect(part).toBeVisible();
-  for (const stick of [parts.homeStick, parts.awayStick]) {
-    await expect.poll(() => stick.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect.poll(() => lens.locator('.faceoff-art-piece').evaluateAll((images) =>
+    images.every((image) => image instanceof HTMLImageElement &&
+      image.complete && image.naturalWidth > 0 && image.naturalHeight > 0)
+  )).toBe(true);
+  expect(await parts.homePlayer.getAttribute('src')).toContain('faceoff-player-red-body.webp');
+  expect(await parts.awayPlayer.getAttribute('src')).toContain('faceoff-player-blue-body.webp');
+  expect(await parts.homeStick.getAttribute('src')).toContain('faceoff-stick-red.webp');
+  expect(await parts.awayStick.getAttribute('src')).toContain('faceoff-stick-blue.webp');
+  for (const glove of [
+    parts.homeUpperGlove, parts.homeLowerGlove,
+    parts.awayUpperGlove, parts.awayLowerGlove
+  ]) {
+    expect(await glove.getAttribute('src')).toContain('faceoff-glove-');
   }
 
   const geometry = await lens.evaluate((element) => {
@@ -56,8 +67,7 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
       const node = element.querySelector(selector);
       const rect = node.getBoundingClientRect();
       return {
-        // offsetLeft/Top report the layout anchor, excluding the SVG's visual rotation.
-        // Computed CSS coordinates work for both HTML image/div layers and SVG gloves.
+        // CSS coordinates report each image anchor before its visual rotation.
         x: parseFloat(getComputedStyle(node).left) / layoutBox.width,
         y: parseFloat(getComputedStyle(node).top) / layoutBox.height,
         z: Number(getComputedStyle(node).zIndex),
@@ -84,10 +94,14 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
   expect(geometry.awayPlayer.x).toBeCloseTo(0.5202, 2);
   expect(geometry.homeStick.x).toBeCloseTo(0.178, 2);
   expect(geometry.awayStick.x).toBeCloseTo(0.4724, 2);
-  expect(geometry.homeUpperGlove.x).toBeCloseTo(0.1366, 2);
-  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.29208, 2);
-  expect(geometry.awayUpperGlove.x).toBeCloseTo(0.7392, 2);
-  expect(geometry.awayLowerGlove.x).toBeCloseTo(0.56256, 2);
+  expect(geometry.homeUpperGlove.x).toBeCloseTo(0.1013, 2);
+  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.2803, 2);
+  expect(geometry.awayUpperGlove.x).toBeCloseTo(0.72, 2);
+  expect(geometry.awayLowerGlove.x).toBeCloseTo(0.5671, 2);
+  expect(geometry.homeUpperGlove.y).toBeCloseTo(0.409, 2);
+  expect(geometry.homeLowerGlove.y).toBeCloseTo(0.533, 2);
+  expect(geometry.awayUpperGlove.y).toBeCloseTo(0.3955, 2);
+  expect(geometry.awayLowerGlove.y).toBeCloseTo(0.5216, 2);
   expect([geometry.homePlayer.z, geometry.awayPlayer.z]).toEqual([1,1]);
   expect([geometry.homeStick.z, geometry.awayStick.z]).toEqual([2,2]);
   expect([
