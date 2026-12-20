@@ -1248,7 +1248,7 @@ function drawCrowdBand(ctx, y, flip = false) {
   ctx.fillStyle = '#111b34';
   ctx.fillRect(0, y, WORLD.width, CROWD_HEIGHT);
   if (arenaArt.crowdReady) {
-    // Keep the generated 400x16 crowd strip at native pixel size. Repeating
+    // Keep the generated 384x16 crowd strip at native pixel size. Repeating
     // in both axes fills the stand band without enlarging individual pixels.
     ctx.imageSmoothingEnabled = false;
     if (!arenaArt.crowdPattern || arenaArt.crowdPatternContext !== ctx) {

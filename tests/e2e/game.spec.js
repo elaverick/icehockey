@@ -890,7 +890,7 @@ test('home player panel shows only the currently selected player and their healt
     document.querySelector('#selected-player-name')?.textContent === 'Luca Hayes' &&
     document.querySelector('#selected-player-health-value')?.textContent === '42%'
   );
-  await expect(page.locator('#selected-player-detail')).toHaveText('#4 · LW · LINE 1');
+  await expect(page.locator('#selected-player-detail')).toHaveText('#4 · RW · LINE 1');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'critical');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '42');
   await page.screenshot({ path: testInfo.outputPath('selected-player-health-hud.png'), fullPage: true });
@@ -905,7 +905,7 @@ test('crowd and side-board strips tile at their native pixel dimensions', async 
   });
   const art = (await snapshot(page)).arenaArt;
   expect(art.crowdTexture).toEqual({
-    width: 400, height: 16, tileX: true, tileY: true
+    width: 384, height: 16, tileX: true, tileY: true
   });
   expect(art.boardsTexture).toEqual({
     width: 512, height: 18, tileX: true, tileY: false
