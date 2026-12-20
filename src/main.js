@@ -1822,6 +1822,7 @@ window.__ICE_HOCKEY__ = {
     entry.value = clamp(value, 0, 100);
     return true;
   },
+  restartMatch,
   setPuckImageLoaded: () => puckSpriteReady,
   get canvas() { return renderCanvas; }
 };
