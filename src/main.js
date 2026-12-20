@@ -770,8 +770,12 @@ function replaceInjuredPlayer(injured) {
 
   if (replacement) {
     replacement.active = true;
-    replacement.x = injured.x;
-    replacement.y = injured.y;
+    // Enter from the side of the collision, not on top of the loose puck.
+    // This gives the hit a visible relinquished-puck moment before anyone
+    // can recover it naturally.
+    const lateral = { x: -injured.lastImpactDirectionY, y: injured.lastImpactDirectionX };
+    replacement.x = clamp(injured.x + lateral.x * 55, ICE.left + 75, ICE.right - 75);
+    replacement.y = clamp(injured.y + lateral.y * 55, ICE.top + 75, ICE.bottom - 75);
     replacement.vx = 0;
     replacement.vy = 0;
     replacement.animationState = 'skate';
@@ -796,6 +800,8 @@ function applyCheckImpact(checker, target, puckNearby) {
 
   if (target.health <= 0) {
     knockPuckFreeFrom(target, checker, knock, puckNearby);
+    target.lastImpactDirectionX = knock.x;
+    target.lastImpactDirectionY = knock.y;
     replaceInjuredPlayer(target);
     return 'injured';
   }

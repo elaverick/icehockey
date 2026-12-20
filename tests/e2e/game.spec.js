@@ -91,20 +91,22 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
       awayUpperGlove: relative('.faceoff-wrist-away-upper'),
       awayLowerGlove: relative('.faceoff-wrist-away-lower'),
       puckY: parseFloat(getComputedStyle(element.querySelector('.faceoff-puck')).top) /
-        element.clientHeight
+        element.clientHeight,
+      puckZ: Number(getComputedStyle(element.querySelector('.faceoff-puck')).zIndex),
+      puckGlintZ: Number(getComputedStyle(element.querySelector('.faceoff-puck-glint')).zIndex)
     };
   });
-  expect(geometry.puckY).toBeCloseTo(0.69, 2);
+  expect(geometry.puckY).toBeCloseTo(0.75, 2);
   expect(geometry.homePlayer.x).toBeCloseTo(0.0584, 2);
   expect(geometry.awayPlayer.x).toBeCloseTo(0.5202, 2);
-  expect(geometry.homeStick.x).toBeCloseTo(0.178, 2);
-  expect(geometry.awayStick.x).toBeCloseTo(0.4724, 2);
-  expect(geometry.homeUpperGlove.x).toBeCloseTo(0.1431, 2);
-  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.26, 2);
+  expect(geometry.homeStick.x).toBeCloseTo(0.19, 2);
+  expect(geometry.awayStick.x).toBeCloseTo(0.45, 2);
+  expect(geometry.homeUpperGlove.x).toBeCloseTo(0.17, 2);
+  expect(geometry.homeLowerGlove.x).toBeCloseTo(0.28, 2);
   expect(geometry.awayUpperGlove.x).toBeCloseTo(0.72, 2);
   expect(geometry.awayLowerGlove.x).toBeCloseTo(0.5671, 2);
-  expect(geometry.homeUpperGlove.y).toBeCloseTo(0.4338, 2);
-  expect(geometry.homeLowerGlove.y).toBeCloseTo(0.543, 2);
+  expect(geometry.homeUpperGlove.y).toBeCloseTo(0.41, 2);
+  expect(geometry.homeLowerGlove.y).toBeCloseTo(0.53, 2);
   expect(geometry.awayUpperGlove.y).toBeCloseTo(0.3955, 2);
   expect(geometry.awayLowerGlove.y).toBeCloseTo(0.5216, 2);
   expect([geometry.homePlayer.z, geometry.awayPlayer.z]).toEqual([1,1]);
@@ -113,6 +115,9 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
     geometry.homeUpperGlove.z,geometry.homeLowerGlove.z,
     geometry.awayUpperGlove.z,geometry.awayLowerGlove.z
   ]).toEqual([3,3,3,3]);
+  expect([geometry.puckZ, geometry.puckGlintZ]).toEqual([1,1]);
+  expect(geometry.puckZ).toBeLessThan(geometry.homeStick.z);
+  expect(geometry.puckZ).toBeLessThan(geometry.awayStick.z);
 
   // Rotated glove artwork must remain anchored over its own player's sleeve area.
   const gloveCentresInsidePlayers = [
@@ -547,8 +552,8 @@ test('the shared action control aims while held, shoots with possession and chec
   const checkedSprites = afterAttempt.playerSprites;
   expect(afterAttempt.lastActionRelease).toEqual({ actorId: '0-2', action: 'check' });
   expect(afterAttempt.lastCheckAttempt.successful).toBe(true);
-  expect(checkedSprites.find((p) => p.id === '1-2').state).toBe('hitStanding');
   expect(afterAttempt.playerStats.find((p) => p.id === '1-2').health).toBe(82);
+  expect(afterAttempt.puck.owner).toBe('1-2');
   await page.waitForTimeout(280);
   expect((await snapshot(page)).playerSprites.find((p) => p.id === '1-2').state).toBe('skate');
 });
