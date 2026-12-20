@@ -799,3 +799,31 @@ test('player health and aggression persist through a goal restart and reset for 
   expect(state.playerStats.find((p) => p.id === '0-2').aggression.find((entry) => entry.playerId === '1-2').value).toBe(0);
   expect(state.players).toEqual([6, 6]);
 });
+
+
+test('CPU skaters check an opposing puck carrier and apply player condition rules', async ({ page }) => {
+  await startGame(page);
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerId('0-2');
+    game.setPlayerPosition('0-2', 1000, 840, true);
+    game.setPlayerPosition('1-2', 1050, 840, true);
+    game.setPuckOwner('0-2');
+    game.setPlayerAICheckCooldown('1-2', 0);
+  });
+
+  await page.waitForFunction(() => {
+    const state = window.__ICE_HOCKEY__.getSnapshot();
+    return state.lastCheckAttempt?.actorId === '1-2' &&
+      state.lastCheckAttempt?.targetId === '0-2' &&
+      state.lastCheckAttempt?.successful;
+  });
+
+  const state = await snapshot(page);
+  const carrier = state.playerStats.find((p) => p.id === '0-2');
+  expect(carrier.health).toBeLessThan(100);
+  expect(carrier.health).toBeGreaterThan(80);
+  expect(state.puck.owner).toBe('0-2');
+  expect(carrier.aggression.find((entry) => entry.playerId === '1-2').value).toBeGreaterThan(0);
+  expect(state.lastCheckAttempt.impact).toBe('resisted');
+});
