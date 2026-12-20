@@ -91,7 +91,7 @@ test('face-off composes separate players, sticks and four sleeve-aligned gloves'
       awayUpperGlove: relative('.faceoff-wrist-away-upper'),
       awayLowerGlove: relative('.faceoff-wrist-away-lower'),
       puckY: parseFloat(getComputedStyle(element.querySelector('.faceoff-puck')).top) /
-        element.getBoundingClientRect().height
+        element.clientHeight
     };
   });
   expect(geometry.puckY).toBeCloseTo(0.69, 2);
