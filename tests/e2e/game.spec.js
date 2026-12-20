@@ -857,3 +857,38 @@ test('sprinting to zero health also triggers injury replacement and drops the pu
   });
   expect(state.puck.owner).toBe(null);
 });
+
+
+test('home player panel lists all roster names and follows the selected player health', async ({ page }) => {
+  await startGame(page);
+  const rosterEntries = page.locator('#home-roster-list .home-roster-entry');
+  await expect(rosterEntries).toHaveCount(16);
+  await expect(page.locator('#home-roster-list')).toContainText('Mason Rourke');
+  await expect(page.locator('#home-roster-list')).toContainText('Caleb Mercer');
+  await expect(page.locator('#home-roster-list')).toContainText('Graham Voss');
+  await expect(page.locator('#home-roster-list')).toContainText('Jude Sullivan');
+
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerId('0-2');
+    game.setPlayerStats('0-2', { health: 73 });
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('#selected-player-name')?.textContent === 'Caleb Mercer' &&
+    document.querySelector('#selected-player-health-value')?.textContent === '73%'
+  );
+  await expect(page.locator('[data-player-id="0-2"]')).toHaveClass(/is-selected/);
+  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'healthy');
+
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerId('0-4');
+    game.setPlayerStats('0-4', { health: 42 });
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('#selected-player-name')?.textContent === 'Luca Hayes' &&
+    document.querySelector('#selected-player-health-value')?.textContent === '42%'
+  );
+  await expect(page.locator('[data-player-id="0-4"]')).toHaveClass(/is-selected/);
+  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'strained');
+});

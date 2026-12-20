@@ -36,7 +36,13 @@ const ui = {
   faceoffOverlay: $('faceoff-overlay'), faceoffTimer: $('faceoff-timer'),
   faceoffPrompt: $('faceoff-prompt'), faceoffHint: $('faceoff-hint'),
   faceoffMeter: $('faceoff-meter'), faceoffFill: $('faceoff-progress-fill'),
-  faceoffMarker: $('faceoff-marker')
+  faceoffMarker: $('faceoff-marker'),
+  selectedPlayerName: $('selected-player-name'),
+  selectedPlayerDetail: $('selected-player-detail'),
+  selectedPlayerHealthValue: $('selected-player-health-value'),
+  selectedPlayerHealthTrack: $('selected-player-health-track'),
+  selectedPlayerHealthFill: $('selected-player-health-fill'),
+  homeRosterList: $('home-roster-list')
 };
 
 const canvas = $('game-canvas');
@@ -128,10 +134,25 @@ const OFF_PUCK_HEALTH_REGEN_PER_SECOND = 1.2;
 const SPRINT_SPEED_MULTIPLIER = 1.28;
 const BASE_AGGRESSION_GAIN = 8;
 const RESERVE_LINES = [2, 3];
+const PLAYER_NAMES = [
+  [
+    'Mason Rourke', 'Caleb Mercer', 'Owen Pike', 'Luca Hayes',
+    'Finn Callahan', 'Theo Bennett', 'Graham Voss', 'Eli Navarro',
+    'Jack Rowan', 'Miles Carter', 'Asher Quinn', 'Noah Bishop',
+    'Remy Clarke', 'Cole Dawson', 'Ellis Ward', 'Jude Sullivan'
+  ],
+  [
+    'Soren Vik', 'Erik Lund', 'Mikkel Dahl', 'Jonas Berg',
+    'Anders Nygaard', 'Leif Solberg', 'Kasper Moen', 'Emil Strand',
+    'Nils Hauge', 'Oskar Velde', 'Tobias Aasen', 'Magnus Eide',
+    'Henrik Foss', 'Elias Ronning', 'Victor Lunde', 'Aksel Berg'
+  ]
+];
 
 function player(teamIndex, number, role, x, y, goalie = false, line = 1, active = true) {
   return {
-    id: `${teamIndex}-${number}`, team: teamIndex, number, role, goalie, line,
+    id: `${teamIndex}-${number}`, team: teamIndex, number,
+    name: PLAYER_NAMES[teamIndex][number - 1] ?? `Player ${number}`, role, goalie, line,
     x, y, vx: 0, vy: 0, aimX: teamIndex === 0 ? 1 : -1, aimY: 0,
     active, inPenaltyBox: false, injured: false,
     health: PLAYER_HEALTH_MAX, speed: PLAYER_SPEED_DEFAULT,
@@ -1677,7 +1698,63 @@ function render() {
   if (pixiTexture) pixiTexture.source.update();
 }
 
+function syncHomePlayerPanel() {
+  const roster = teams[0].players;
+  const selected = roster.find((p) => p.id === selectedPlayerId && !p.goalie) ?? null;
+
+  if (selected) {
+    const health = Math.round(clamp(selected.health, 0, PLAYER_HEALTH_MAX));
+    ui.selectedPlayerName.textContent = selected.name;
+    ui.selectedPlayerDetail.textContent = `#${selected.number} · ${selected.role} · LINE ${selected.line}`;
+    ui.selectedPlayerHealthValue.textContent = `${health}%`;
+    ui.selectedPlayerHealthFill.style.width = `${health}%`;
+    ui.selectedPlayerHealthTrack.dataset.health = health >= 60 ? 'healthy' : health >= 30 ? 'strained' : 'critical';
+  } else {
+    ui.selectedPlayerName.textContent = 'No skater selected';
+    ui.selectedPlayerDetail.textContent = 'AWAITING LINE-UP';
+    ui.selectedPlayerHealthValue.textContent = '—';
+    ui.selectedPlayerHealthFill.style.width = '0%';
+    ui.selectedPlayerHealthTrack.dataset.health = 'empty';
+  }
+
+  const entries = roster.map((p) => {
+    const item = document.createElement('li');
+    item.className = 'home-roster-entry';
+    item.dataset.playerId = p.id;
+    item.dataset.line = String(p.line);
+    if (p.id === selectedPlayerId) {
+      item.classList.add('is-selected');
+      item.setAttribute('aria-current', 'true');
+    }
+    if (!p.active) item.classList.add('is-inactive');
+    if (p.injured) item.classList.add('is-injured');
+    if (p.inPenaltyBox) item.classList.add('is-penalised');
+
+    const number = document.createElement('span');
+    number.className = 'roster-number';
+    number.textContent = `#${p.number}`;
+
+    const name = document.createElement('span');
+    name.className = 'roster-name';
+    name.textContent = p.name;
+
+    const role = document.createElement('span');
+    role.className = 'roster-role';
+    role.textContent = p.goalie ? 'G' : p.role;
+
+    const line = document.createElement('span');
+    line.className = 'roster-line';
+    line.textContent = p.goalie ? 'GK' : `L${p.line}`;
+
+    item.title = `${p.name} · ${p.goalie ? 'GOALKEEPER' : p.role} · ${p.active ? 'ACTIVE' : p.injured ? 'INJURED' : p.inPenaltyBox ? 'PENALTY BOX' : 'RESERVE'}`;
+    item.append(number, name, role, line);
+    return item;
+  });
+  ui.homeRosterList.replaceChildren(...entries);
+}
+
 function syncHud(force = false) {
+  syncHomePlayerPanel();
   ui.homeScore.textContent = String(teams[0].score);
   ui.awayScore.textContent = String(teams[1].score);
   ui.clock.textContent = formatClock(gameSeconds);
@@ -1801,7 +1878,7 @@ function getSnapshot() {
     score: teams.map((team) => team.score),
     players: teams.map((team) => team.players.filter((p) => p.active).length),
     playerStats: allPlayers().map((p) => ({
-      id: p.id, team: p.team, number: p.number, role: p.role, line: p.line,
+      id: p.id, team: p.team, number: p.number, name: p.name, role: p.role, line: p.line,
       active: p.active, injured: p.injured, inPenaltyBox: p.inPenaltyBox,
       health: Number(p.health.toFixed(2)), speed: p.speed,
       aggression: p.aggression.map((entry) => ({ playerId: entry.playerId, value: Number(entry.value.toFixed(2)) })),

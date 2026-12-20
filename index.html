@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="faceoff-art.css">
+  <link rel="stylesheet" href="player-hud.css">
 </head>
 <body>
   <main class="cabinet" id="cabinet">
@@ -84,10 +85,32 @@
       <div class="rink-footer"><span><b class="keycap">W</b><b class="keycap">A</b><b class="keycap">S</b><b class="keycap">D</b> MOVE</span><span><b class="keycap">ENTER</b> PASS / CHANGE PLAYER <b class="keycap">SPACE</b> SHOOT / CHECK</span><span class="gamepad-hint">GAMEPAD READY</span></div>
     </section>
 
-    <footer class="bottom-bar">
-      <div class="team-label home-label"><span class="team-crest">P</span><div><strong>PORTLAND PIONEERS</strong><small>HOME · RED / CREAM</small></div></div>
-      <div class="bottom-center"><span class="live-dot"></span> <span id="bottom-status">PUCK DROP IN PROGRESS</span></div>
-      <div class="team-label away-label"><div><strong>OSLO ICEBREAKERS</strong><small>AWAY · BLUE / GOLD</small></div><span class="team-crest away-crest">I</span></div>
+    <footer class="bottom-bar player-info-bar">
+      <section class="home-roster-panel" aria-label="Portland player roster and selected player condition">
+        <div class="home-roster-header">
+          <div class="team-label home-label">
+            <span class="team-crest">P</span>
+            <div><strong>PORTLAND PIONEERS</strong><small>HOME · RED / CREAM</small></div>
+          </div>
+          <div class="selected-player-health" aria-live="polite">
+            <div class="selected-player-heading">
+              <div class="selected-player-identity">
+                <strong id="selected-player-name">Caleb Mercer</strong>
+                <small id="selected-player-detail">#2 · C · LINE 1</small>
+              </div>
+              <strong id="selected-player-health-value">100%</strong>
+            </div>
+            <div class="selected-player-health-track" id="selected-player-health-track" data-health="healthy" role="meter" aria-label="Selected player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <div class="selected-player-health-fill" id="selected-player-health-fill"></div>
+            </div>
+          </div>
+        </div>
+        <ol class="home-roster-list" id="home-roster-list" aria-label="All Portland players"></ol>
+      </section>
+      <aside class="opposition-footer">
+        <div class="bottom-center"><span class="live-dot"></span> <span id="bottom-status">PUCK DROP IN PROGRESS</span></div>
+        <div class="team-label away-label"><div><strong>OSLO ICEBREAKERS</strong><small>AWAY · BLUE / GOLD</small></div><span class="team-crest away-crest">I</span></div>
+      </aside>
     </footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
