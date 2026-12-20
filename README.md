@@ -24,7 +24,7 @@ Files are stored in `assets/arena/`:
 ## Match format
 
 - Portland Pioneers (red and cream) vs Oslo Icebreakers (blue and gold).
-- Six players per team: five skaters and a goalie.
+- Six players per team on the ice: five skaters and a goalie. Each side has two reserve five-skater lines available for injury replacements.
 - Three periods, five displayed minutes each.
 - The clock runs at 4× speed, so each period lasts 75 seconds in real time.
 - Teams switch ends between periods.
@@ -37,6 +37,7 @@ Files are stored in `assets/arena/`:
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Skate | WASD / arrow keys | Left stick / D-pad |
+| Sprint with puck | Hold Shift | Left shoulder |
 | Pass / change player | Hold Enter to aim and release to pass when the controlled skater has the puck; tap Enter without possession to cycle through your active skaters by current distance to the puck | A / Cross or Y / Triangle; hold and release to pass with possession, press to cycle players without it |
 | Shoot / check | Hold Space to aim; release shoots with the puck or checks without it | Hold X / Square or right trigger; release shoots with the puck or checks without it |
 | Pause | Esc | Start |
@@ -50,6 +51,8 @@ The current build is single-player against the computer. Player-two controls are
 - Passing and shooting use the player's current skating/aim direction.
 - Aim guidance appears only while the pass or action control is held; a green target marks a pass that has snapped to a teammate.
 - The shared action control shoots when the controlled skater has possession and attempts a body check otherwise.
+- Players track health, skating speed, feistiness and individual aggression towards each opponent. Health is spent while sprinting with the puck and when checked, and recovers slowly when off the puck.
+- A check reduces health: above 80% a player can resist; below 80% they lose the puck but stay standing; at or below 60% they are knocked down, with lower health increasing recovery time. At zero health they are injured and replaced by a same-position reserve where one is available.
 - A teammate receiving a loose puck immediately becomes the controlled skater.
 - Skating, puck handling and checks are tuned for responsive arcade play.
 - The camera tracks the puck with smooth following and rink-edge clamping.

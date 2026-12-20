@@ -907,6 +907,7 @@ function updatePlayers(dt, input) {
 
   for (const p of allPlayers()) {
     if (p.goalie || !p.active) continue;
+    p.sprinting = false;
 
     if (puck.owner !== p.id && p.health < PLAYER_HEALTH_MAX) {
       p.health = Math.min(PLAYER_HEALTH_MAX, p.health + OFF_PUCK_HEALTH_REGEN_PER_SECOND * dt);
