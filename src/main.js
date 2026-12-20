@@ -1710,7 +1710,8 @@ function syncHomePlayerPanel() {
     ui.selectedPlayerHealthTrack.setAttribute('aria-valuenow', String(health));
     ui.selectedPlayerHealthTrack.setAttribute('aria-label', `${selected.name} health`);
     ui.selectedPlayerHealthFill.style.width = `${health}%`;
-    ui.selectedPlayerHealthTrack.dataset.health = health >= 60 ? 'healthy' : health >= 30 ? 'strained' : 'critical';
+    ui.selectedPlayerHealthTrack.dataset.health = selected.health >= 80
+      ? 'healthy' : selected.health > 60 ? 'strained' : 'critical';
   } else {
     ui.selectedPlayerName.textContent = 'No skater selected';
     ui.selectedPlayerDetail.textContent = 'AWAITING LINE-UP';

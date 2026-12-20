@@ -883,7 +883,7 @@ test('home player panel lists all roster names and follows the selected player h
     document.querySelector('#selected-player-health-value')?.textContent === '73%'
   );
   await expect(page.locator('[data-player-id="0-2"]')).toHaveClass(/is-selected/);
-  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'healthy');
+  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'strained');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '73');
 
   await page.evaluate(() => {
@@ -896,7 +896,7 @@ test('home player panel lists all roster names and follows the selected player h
     document.querySelector('#selected-player-health-value')?.textContent === '42%'
   );
   await expect(page.locator('[data-player-id="0-4"]')).toHaveClass(/is-selected/);
-  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'strained');
+  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'critical');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '42');
   await page.screenshot({ path: testInfo.outputPath('home-player-roster-health-hud.png'), fullPage: true });
 });
