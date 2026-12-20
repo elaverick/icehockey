@@ -1707,12 +1707,14 @@ function syncHomePlayerPanel() {
     ui.selectedPlayerName.textContent = selected.name;
     ui.selectedPlayerDetail.textContent = `#${selected.number} · ${selected.role} · LINE ${selected.line}`;
     ui.selectedPlayerHealthValue.textContent = `${health}%`;
+    ui.selectedPlayerHealthTrack.setAttribute('aria-valuenow', String(health));
     ui.selectedPlayerHealthFill.style.width = `${health}%`;
     ui.selectedPlayerHealthTrack.dataset.health = health >= 60 ? 'healthy' : health >= 30 ? 'strained' : 'critical';
   } else {
     ui.selectedPlayerName.textContent = 'No skater selected';
     ui.selectedPlayerDetail.textContent = 'AWAITING LINE-UP';
     ui.selectedPlayerHealthValue.textContent = '—';
+    ui.selectedPlayerHealthTrack.setAttribute('aria-valuenow', '0');
     ui.selectedPlayerHealthFill.style.width = '0%';
     ui.selectedPlayerHealthTrack.dataset.health = 'empty';
   }

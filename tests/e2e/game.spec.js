@@ -879,6 +879,7 @@ test('home player panel lists all roster names and follows the selected player h
   );
   await expect(page.locator('[data-player-id="0-2"]')).toHaveClass(/is-selected/);
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'healthy');
+  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '73');
 
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
@@ -891,4 +892,5 @@ test('home player panel lists all roster names and follows the selected player h
   );
   await expect(page.locator('[data-player-id="0-4"]')).toHaveClass(/is-selected/);
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'strained');
+  await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '42');
 });
