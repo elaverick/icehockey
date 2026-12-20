@@ -18,8 +18,10 @@ The rink uses a generated, repeatable pixel-art ice-scuff tile, plus spectator a
 
 Files are stored in `assets/arena/`:
 - `ice-tile.png` — repeating ice surface texture.
-- `crowd-strip.png` — packed spectator seating strip.
-- `boards-strip.png` — rink advertising fascia.
+- `crowd-strip.png` — 400×16 spectator seating strip, tiled at native pixel size horizontally and vertically across the stands.
+- `boards-strip.png` — 512×18 advertising fascia, tiled at native pixel size horizontally; the strip is centred within the side-board face.
+
+The crowd and advertising artwork is repeated rather than stretched, preserving the original pixel density as the camera moves around the rink.
 
 ## Match format
 

@@ -66,7 +66,8 @@ puckSprite.addEventListener('load', () => { puckSpriteReady = true; });
 const arenaArt = {
   ice: new Image(), crowd: new Image(), boards: new Image(),
   iceReady: false, crowdReady: false, boardsReady: false,
-  icePattern: null, patternContext: null
+  icePattern: null, patternContext: null,
+  crowdPattern: null, crowdPatternContext: null
 };
 arenaArt.ice.src = './assets/arena/ice-tile.png';
 arenaArt.crowd.src = './assets/arena/crowd-strip.png';
@@ -1247,8 +1248,17 @@ function drawCrowdBand(ctx, y, flip = false) {
   ctx.fillStyle = '#111b34';
   ctx.fillRect(0, y, WORLD.width, CROWD_HEIGHT);
   if (arenaArt.crowdReady) {
+    // Keep the generated 400x16 crowd strip at native pixel size. Repeating
+    // in both axes fills the stand band without enlarging individual pixels.
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(arenaArt.crowd, 0, y, WORLD.width, CROWD_HEIGHT);
+    if (!arenaArt.crowdPattern || arenaArt.crowdPatternContext !== ctx) {
+      arenaArt.crowdPattern = ctx.createPattern(arenaArt.crowd, 'repeat');
+      arenaArt.crowdPatternContext = ctx;
+    }
+    if (arenaArt.crowdPattern) {
+      ctx.fillStyle = arenaArt.crowdPattern;
+      ctx.fillRect(0, y, WORLD.width, CROWD_HEIGHT);
+    }
   } else {
     // Simple fallback seating blocks while the generated crowd strip loads.
     for (let x = 0; x < WORLD.width; x += 28) {
@@ -1292,12 +1302,22 @@ function drawBoardBand(ctx, y, bottom = false) {
   roundRect(ctx, left, y, width, BOARD_HEIGHT, 34, '#14294c');
   roundRect(ctx, left + 4, y + 3, width - 8, BOARD_HEIGHT - 6, 28, '#f5f4eb');
   if (arenaArt.boardsReady) {
-    // The generated fascia is drawn upright on both sides; the kickplate is
-    // placed separately so sponsor lettering never appears upside-down.
+    // Keep the 512x18 sponsor strip at native pixel size and repeat it
+    // horizontally across the fascia. The kickplate remains its own layer.
     const adX = WORLD.left + 120;
     const adWidth = WORLD.right - WORLD.left - 240;
+    const tileWidth = arenaArt.boards.naturalWidth;
+    const tileHeight = arenaArt.boards.naturalHeight;
+    const adY = y + Math.floor((BOARD_HEIGHT - tileHeight) / 2);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(arenaArt.boards, adX, y + (bottom ? 8 : 2), adWidth, BOARD_HEIGHT - 14);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(adX, y + 4, adWidth, BOARD_HEIGHT - 8);
+    ctx.clip();
+    for (let x = adX; x < adX + adWidth; x += tileWidth) {
+      ctx.drawImage(arenaArt.boards, x, adY);
+    }
+    ctx.restore();
   } else {
     for (let x = left + 120; x < WORLD.right - 100; x += 250) {
       ctx.fillStyle = ['#263e76', '#a52d4a', '#e3b83f'][Math.floor(x / 250) % 3];
@@ -1871,7 +1891,18 @@ function getSnapshot() {
       x: Math.round(p.x), y: Math.round(p.y)
     })),
     puckSprite: { ready: puckSpriteReady, sourceWidth: puckSprite.naturalWidth, sourceHeight: puckSprite.naturalHeight, renderWidth: PUCK_DRAW_WIDTH, renderHeight: PUCK_DRAW_HEIGHT },
-    arenaArt: { iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady, worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom },
+    arenaArt: {
+      iceReady: arenaArt.iceReady, crowdReady: arenaArt.crowdReady, boardsReady: arenaArt.boardsReady,
+      crowdTexture: {
+        width: arenaArt.crowd.naturalWidth, height: arenaArt.crowd.naturalHeight,
+        tileX: true, tileY: true
+      },
+      boardsTexture: {
+        width: arenaArt.boards.naturalWidth, height: arenaArt.boards.naturalHeight,
+        tileX: true, tileY: false
+      },
+      worldWidth: WORLD.width, worldHeight: WORLD.height, rinkTop: WORLD.top, rinkBottom: WORLD.bottom
+    },
     goalLines: { left: GOAL_LINE_LEFT_X, right: GOAL_LINE_RIGHT_X },
     aimPreview: (() => { const preview = getAimPreview(); return preview ? { x: Math.round(preview.x), y: Math.round(preview.y), receiver: preview.receiver, mode: preview.mode, colour: preview.colour } : null; })(),
     camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
