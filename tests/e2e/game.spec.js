@@ -517,6 +517,11 @@ test('the shared action control aims while held, shoots with possession and chec
     game.setControlledPlayerId('0-2');
     game.setPlayerPosition('0-2', 1000, 840);
     game.setPlayerPosition('1-2', 1048, 840, true);
+    // Keep the CPU teammates from checking first; this test is verifying the
+    // user's Space-key release path specifically.
+    game.getSnapshot().playerStats
+      .filter((p) => p.team === 0 && p.id !== '0-2')
+      .forEach((p) => game.setPlayerAICheckCooldown(p.id, 120));
     game.setPuckOwner('1-2');
     game.setCheckCooldown(0);
   });
