@@ -41,8 +41,7 @@ const ui = {
   selectedPlayerDetail: $('selected-player-detail'),
   selectedPlayerHealthValue: $('selected-player-health-value'),
   selectedPlayerHealthTrack: $('selected-player-health-track'),
-  selectedPlayerHealthFill: $('selected-player-health-fill'),
-  homeRosterList: $('home-roster-list')
+  selectedPlayerHealthFill: $('selected-player-health-fill')
 };
 
 const canvas = $('game-canvas');
@@ -1699,8 +1698,7 @@ function render() {
 }
 
 function syncHomePlayerPanel() {
-  const roster = teams[0].players;
-  const selected = roster.find((p) => p.id === selectedPlayerId && !p.goalie) ?? null;
+  const selected = teams[0].players.find((p) => p.id === selectedPlayerId && !p.goalie) ?? null;
 
   if (selected) {
     const health = Math.round(clamp(selected.health, 0, PLAYER_HEALTH_MAX));
@@ -1717,44 +1715,10 @@ function syncHomePlayerPanel() {
     ui.selectedPlayerDetail.textContent = 'AWAITING LINE-UP';
     ui.selectedPlayerHealthValue.textContent = '—';
     ui.selectedPlayerHealthTrack.setAttribute('aria-valuenow', '0');
+    ui.selectedPlayerHealthTrack.setAttribute('aria-label', 'Selected player health');
     ui.selectedPlayerHealthFill.style.width = '0%';
     ui.selectedPlayerHealthTrack.dataset.health = 'empty';
   }
-
-  const entries = roster.map((p) => {
-    const item = document.createElement('li');
-    item.className = 'home-roster-entry';
-    item.dataset.playerId = p.id;
-    item.dataset.line = String(p.line);
-    if (p.id === selectedPlayerId) {
-      item.classList.add('is-selected');
-      item.setAttribute('aria-current', 'true');
-    }
-    if (!p.active) item.classList.add('is-inactive');
-    if (p.injured) item.classList.add('is-injured');
-    if (p.inPenaltyBox) item.classList.add('is-penalised');
-
-    const number = document.createElement('span');
-    number.className = 'roster-number';
-    number.textContent = `#${p.number}`;
-
-    const name = document.createElement('span');
-    name.className = 'roster-name';
-    name.textContent = p.name;
-
-    const role = document.createElement('span');
-    role.className = 'roster-role';
-    role.textContent = p.goalie ? 'G' : p.role;
-
-    const line = document.createElement('span');
-    line.className = 'roster-line';
-    line.textContent = p.goalie ? 'GK' : `L${p.line}`;
-
-    item.title = `${p.name} · ${p.goalie ? 'GOALKEEPER' : p.role} · ${p.active ? 'ACTIVE' : p.injured ? 'INJURED' : p.inPenaltyBox ? 'PENALTY BOX' : 'RESERVE'}`;
-    item.append(number, name, role, line);
-    return item;
-  });
-  ui.homeRosterList.replaceChildren(...entries);
 }
 
 function syncHud(force = false) {

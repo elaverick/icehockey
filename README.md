@@ -51,7 +51,7 @@ The current build is single-player against the computer. Player-two controls are
 - Passing and shooting use the player's current skating/aim direction.
 - Aim guidance appears only while the pass or action control is held; a green target marks a pass that has snapped to a teammate.
 - The shared action control shoots when the controlled skater has possession and attempts a body check otherwise.
-- The lower HUD lists all Portland roster names (goalkeeper, starters and reserves), highlights the controlled skater and displays that player's health.
+- The lower HUD displays only the currently controlled Portland skater's name, shirt number, position, line and health.
 - Players track health, skating speed, feistiness and individual aggression towards each opponent. Health is spent while sprinting with the puck and when checked, and recovers slowly when off the puck.
 - A check reduces health: above 80% a player can resist; below 80% they lose the puck but stay standing; at or below 60% they are knocked down, with lower health increasing recovery time. At zero health they are injured and replaced by a same-position reserve where one is available.
 - A teammate receiving a loose puck immediately becomes the controlled skater.

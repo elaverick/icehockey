@@ -86,26 +86,23 @@
     </section>
 
     <footer class="bottom-bar player-info-bar">
-      <section class="home-roster-panel" aria-label="Portland player roster and selected player condition">
-        <div class="home-roster-header">
-          <div class="team-label home-label">
-            <span class="team-crest">P</span>
-            <div><strong>PORTLAND PIONEERS</strong><small>HOME · RED / CREAM</small></div>
+      <section class="home-player-panel" aria-label="Portland team and currently controlled player">
+        <div class="team-label home-label">
+          <span class="team-crest">P</span>
+          <div><strong>PORTLAND PIONEERS</strong><small>HOME · RED / CREAM</small></div>
+        </div>
+        <div class="selected-player-health" aria-live="polite">
+          <div class="selected-player-heading">
+            <div class="selected-player-identity">
+              <strong id="selected-player-name">Caleb Mercer</strong>
+              <small id="selected-player-detail">#2 · C · LINE 1</small>
+            </div>
+            <strong id="selected-player-health-value">100%</strong>
           </div>
-          <div class="selected-player-health" aria-live="polite">
-            <div class="selected-player-heading">
-              <div class="selected-player-identity">
-                <strong id="selected-player-name">Caleb Mercer</strong>
-                <small id="selected-player-detail">#2 · C · LINE 1</small>
-              </div>
-              <strong id="selected-player-health-value">100%</strong>
-            </div>
-            <div class="selected-player-health-track" id="selected-player-health-track" data-health="healthy" role="meter" aria-label="Selected player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-              <div class="selected-player-health-fill" id="selected-player-health-fill"></div>
-            </div>
+          <div class="selected-player-health-track" id="selected-player-health-track" data-health="healthy" role="meter" aria-label="Selected player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="selected-player-health-fill" id="selected-player-health-fill"></div>
           </div>
         </div>
-        <ol class="home-roster-list" id="home-roster-list" aria-label="All Portland players"></ol>
       </section>
       <aside class="opposition-footer">
         <div class="bottom-center"><span class="live-dot"></span> <span id="bottom-status">PUCK DROP IN PROGRESS</span></div>

@@ -864,14 +864,9 @@ test('sprinting to zero health also triggers injury replacement and drops the pu
 });
 
 
-test('home player panel lists all roster names and follows the selected player health', async ({ page }, testInfo) => {
+test('home player panel shows only the currently selected player and their health', async ({ page }, testInfo) => {
   await startGame(page);
-  const rosterEntries = page.locator('#home-roster-list .home-roster-entry');
-  await expect(rosterEntries).toHaveCount(16);
-  await expect(page.locator('#home-roster-list')).toContainText('Mason Rourke');
-  await expect(page.locator('#home-roster-list')).toContainText('Caleb Mercer');
-  await expect(page.locator('#home-roster-list')).toContainText('Graham Voss');
-  await expect(page.locator('#home-roster-list')).toContainText('Jude Sullivan');
+  await expect(page.locator('#home-roster-list')).toHaveCount(0);
 
   await page.evaluate(() => {
     const game = window.__ICE_HOCKEY__;
@@ -882,7 +877,7 @@ test('home player panel lists all roster names and follows the selected player h
     document.querySelector('#selected-player-name')?.textContent === 'Caleb Mercer' &&
     document.querySelector('#selected-player-health-value')?.textContent === '73%'
   );
-  await expect(page.locator('[data-player-id="0-2"]')).toHaveClass(/is-selected/);
+  await expect(page.locator('#selected-player-detail')).toHaveText('#2 · C · LINE 1');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'strained');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '73');
 
@@ -895,8 +890,8 @@ test('home player panel lists all roster names and follows the selected player h
     document.querySelector('#selected-player-name')?.textContent === 'Luca Hayes' &&
     document.querySelector('#selected-player-health-value')?.textContent === '42%'
   );
-  await expect(page.locator('[data-player-id="0-4"]')).toHaveClass(/is-selected/);
+  await expect(page.locator('#selected-player-detail')).toHaveText('#4 · LW · LINE 1');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'critical');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '42');
-  await page.screenshot({ path: testInfo.outputPath('home-player-roster-health-hud.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('selected-player-health-hud.png'), fullPage: true });
 });
