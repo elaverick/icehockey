@@ -973,6 +973,21 @@ function updatePlayers(dt, input) {
     p.animation += dt * Math.hypot(p.vx, p.vy) / 60;
     if (sprinting && Math.hypot(p.vx, p.vy) > 30) {
       p.health = Math.max(0, p.health - SPRINT_HEALTH_DRAIN_PER_SECOND * dt);
+      if (p.health <= 0) {
+        // Reaching zero through exertion has the same injury outcome as a hit.
+        const direction = normalize(p.vx, p.vy);
+        puck.owner = null;
+        puck.x = p.x;
+        puck.y = p.y;
+        puck.vx = direction.x * 180;
+        puck.vy = direction.y * 180;
+        puck.lastTouchTeam = p.team;
+        puck.lastShot = null;
+        p.lastImpactDirectionX = direction.x || p.aimX;
+        p.lastImpactDirectionY = direction.y || p.aimY;
+        replaceInjuredPlayer(p);
+        continue;
+      }
     }
     p.aiCooldown = Math.max(0, p.aiCooldown - dt);
   }
@@ -989,7 +1004,8 @@ function updateAIChecks() {
   // the current carrier. A cooldown keeps contact deliberate rather than
   // allowing every nearby player to pile on continuously.
   const checkers = teams[otherTeam(carrier.team)].players
-    .filter((p) => p.active && !p.goalie && p.id !== selectedPlayerId && p.aiCheckCooldown <= 0)
+    .filter((p) => p.active && !p.goalie && p.id !== selectedPlayerId &&
+      p.animationState === 'skate' && p.aiCheckCooldown <= 0)
     .sort((a, b) => distance(a, carrier) - distance(b, carrier));
 
   const checker = checkers.find((p) => distance(p, carrier) <= 82);

@@ -827,3 +827,33 @@ test('CPU skaters check an opposing puck carrier and apply player condition rule
   expect(carrier.aggression.find((entry) => entry.playerId === '1-2').value).toBeGreaterThan(0);
   expect(state.lastCheckAttempt.impact).toBe('resisted');
 });
+
+
+test('sprinting to zero health also triggers injury replacement and drops the puck', async ({ page }) => {
+  await startGame(page);
+  await page.evaluate(() => {
+    const game = window.__ICE_HOCKEY__;
+    game.setControlledPlayerId('0-2');
+    game.setControlledPlayerPosition(1000, 840);
+    game.setPuckOwner('0-2');
+    game.setPlayerStats('0-2', { health: 0.02 });
+  });
+
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => {
+    const state = window.__ICE_HOCKEY__.getSnapshot();
+    return state.playerStats.find((p) => p.id === '0-2')?.injured === true;
+  });
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('Shift');
+
+  const state = await snapshot(page);
+  expect(state.playerStats.find((p) => p.id === '0-2')).toMatchObject({
+    health: 0, active: false, injured: true
+  });
+  expect(state.playerStats.find((p) => p.id === '0-7')).toMatchObject({
+    active: true, role: 'C', line: 2
+  });
+  expect(state.puck.owner).toBe(null);
+});
