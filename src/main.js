@@ -136,7 +136,7 @@ function player(teamIndex, number, role, x, y, goalie = false, line = 1, active 
     active, inPenaltyBox: false, injured: false,
     health: PLAYER_HEALTH_MAX, speed: PLAYER_SPEED_DEFAULT,
     aggression: [], feistiness: PLAYER_FEISTINESS_DEFAULT,
-    knockdownRecovery: 0, sprinting: false,
+    knockdownRecovery: 0, sprinting: false, puckPickupCooldown: 0,
     aiCooldown: Math.random() * 0.8,
     checkWindup: 0, animation: Math.random() * 6,
     facing: teamIndex === 0 ? 2 : 6,
@@ -739,6 +739,10 @@ function increaseAggression(target, checker) {
 }
 
 function knockPuckFreeFrom(target, checker, knock, puckNearby) {
+  if (puck.owner === target.id || (puck.owner === null && puckNearby)) {
+    // Prevent the checked player from instantly collecting the puck again.
+    target.puckPickupCooldown = 0.85;
+  }
   if (puck.owner === target.id) {
     puck.owner = null;
     puck.x = target.x;
@@ -914,6 +918,7 @@ function updatePlayers(dt, input) {
   for (const p of allPlayers()) {
     if (p.goalie || !p.active) continue;
     p.sprinting = false;
+    p.puckPickupCooldown = Math.max(0, p.puckPickupCooldown - dt);
 
     if (puck.owner !== p.id && p.health < PLAYER_HEALTH_MAX) {
       p.health = Math.min(PLAYER_HEALTH_MAX, p.health + OFF_PUCK_HEALTH_REGEN_PER_SECOND * dt);
@@ -1016,7 +1021,7 @@ function acquirePuck() {
   if (puck.owner) return;
   let closest = null; let closestDistance = 999;
   for (const p of allPlayers()) {
-    if (!p.active || p.goalie) continue;
+    if (!p.active || p.goalie || p.puckPickupCooldown > 0) continue;
     const d = distance(p, puck);
     const radius = p.goalie ? 39 : 34;
     if (d < radius && d < closestDistance) { closest = p; closestDistance = d; }
@@ -1764,6 +1769,7 @@ function getSnapshot() {
       health: Number(p.health.toFixed(2)), speed: p.speed,
       aggression: p.aggression.map((entry) => ({ playerId: entry.playerId, value: Number(entry.value.toFixed(2)) })),
       feistiness: p.feistiness, sprinting: p.sprinting,
+      puckPickupCooldown: Number(p.puckPickupCooldown.toFixed(2)),
       knockdownRecovery: Number(p.knockdownRecovery.toFixed(2)),
       animationState: p.animationState
     })),
