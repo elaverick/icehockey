@@ -910,5 +910,12 @@ test('crowd and side-board strips tile at their native pixel dimensions', async 
   expect(art.boardsTexture).toEqual({
     width: 512, height: 18, tileX: true, tileY: false
   });
-  await page.screenshot({ path: testInfo.outputPath('arena-native-tiled-crowd-boards.png'), fullPage: true });
+  // Move the camera to each end so the crowd and board bands are in frame.
+  await page.evaluate(() => window.__ICE_HOCKEY__.setPuck(1300, 260));
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().camera.y <= 362);
+  await page.screenshot({ path: testInfo.outputPath('arena-top-crowd-and-boards.png'), fullPage: true });
+
+  await page.evaluate(() => window.__ICE_HOCKEY__.setPuck(1300, 1420));
+  await page.waitForFunction(() => window.__ICE_HOCKEY__.getSnapshot().camera.y >= 1318);
+  await page.screenshot({ path: testInfo.outputPath('arena-bottom-crowd-and-boards.png'), fullPage: true });
 });
