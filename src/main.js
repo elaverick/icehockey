@@ -1708,6 +1708,7 @@ function syncHomePlayerPanel() {
     ui.selectedPlayerDetail.textContent = `#${selected.number} · ${selected.role} · LINE ${selected.line}`;
     ui.selectedPlayerHealthValue.textContent = `${health}%`;
     ui.selectedPlayerHealthTrack.setAttribute('aria-valuenow', String(health));
+    ui.selectedPlayerHealthTrack.setAttribute('aria-label', `${selected.name} health`);
     ui.selectedPlayerHealthFill.style.width = `${health}%`;
     ui.selectedPlayerHealthTrack.dataset.health = health >= 60 ? 'healthy' : health >= 30 ? 'strained' : 'critical';
   } else {

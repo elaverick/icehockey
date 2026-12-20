@@ -859,7 +859,7 @@ test('sprinting to zero health also triggers injury replacement and drops the pu
 });
 
 
-test('home player panel lists all roster names and follows the selected player health', async ({ page }) => {
+test('home player panel lists all roster names and follows the selected player health', async ({ page }, testInfo) => {
   await startGame(page);
   const rosterEntries = page.locator('#home-roster-list .home-roster-entry');
   await expect(rosterEntries).toHaveCount(16);
@@ -893,4 +893,5 @@ test('home player panel lists all roster names and follows the selected player h
   await expect(page.locator('[data-player-id="0-4"]')).toHaveClass(/is-selected/);
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('data-health', 'strained');
   await expect(page.locator('#selected-player-health-track')).toHaveAttribute('aria-valuenow', '42');
+  await page.screenshot({ path: testInfo.outputPath('home-player-roster-health-hud.png'), fullPage: true });
 });
