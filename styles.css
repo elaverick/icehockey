@@ -14,8 +14,8 @@
 .faceoff-centre-line{position:absolute;left:50%;top:0;height:100%;width:2px;transform:translateX(-50%);background:#e84e5a4d}
 .faceoff-duel{position:absolute;z-index:2;width:92%;height:auto;max-width:none;left:50%;top:25.5%;transform:translateX(-50%);image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 3px 2px #1b394125)}
 
-.faceoff-puck{position:absolute;z-index:3;left:50%;top:69%;width:23px;height:12px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(180deg,#596171 0 25%,#101724 26% 100%);border:2px solid #080e18;box-shadow:0 3px 0 #050912,0 5px 7px #162b3c77}
-.faceoff-puck-glint{position:absolute;z-index:3;left:calc(50% - 5px);top:calc(69% - 3px);width:7px;height:2px;border-radius:50%;background:#d7e1e8;opacity:.75}
+.faceoff-puck{position:absolute;z-index:1;left:50%;top:75%;width:23px;height:12px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(180deg,#596171 0 25%,#101724 26% 100%);border:2px solid #080e18;box-shadow:0 3px 0 #050912,0 5px 7px #162b3c77}
+.faceoff-puck-glint{position:absolute;z-index:1;left:calc(50% - 5px);top:calc(75% - 3px);width:7px;height:2px;border-radius:50%;background:#d7e1e8;opacity:.75}
 .faceoff-score-line{width:min(520px,96%);display:flex;align-items:center;justify-content:center;gap:15px;text-shadow:0 2px 5px #07152b}
 .faceoff-score-line strong{font-size:clamp(15px,2vw,22px);letter-spacing:1.2px;color:#fff6e4}
 .faceoff-clock{min-width:55px;padding:5px 8px;border:1px solid #edc96b;border-radius:5px;background:#112341;color:#ffdf80;font:700 17px 'Courier New',monospace;box-shadow:0 2px 0 #070f20}

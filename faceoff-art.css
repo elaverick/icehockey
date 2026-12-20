@@ -21,20 +21,20 @@
 .faceoff-player-away{left:52.024%;width:42.136%}
 .faceoff-stick{z-index:2}
 .faceoff-stick-home{
-  left:17.8%;top:45.278%;width:37.904%;
+  left:19%;top:48%;width:37.904%;
   transform-origin:55.5% 42.2%;
 }
 .faceoff-stick-away{
-  left:47.24%;top:45.278%;width:36.616%;
+  left:45%;top:48%;width:36.616%;
   transform-origin:43.7% 50.5%;
 }
 .faceoff-wrist{z-index:3}
 .faceoff-wrist-home-upper{
-  left:14.31%;top:43.38%;width:12.144%;
+  left:17%;top:41%;width:12.144%;
   transform:rotate(-14deg);
 }
 .faceoff-wrist-home-lower{
-  left:26%;top:54.3%;width:14.352%;
+  left:28%;top:53%;width:14.352%;
   transform:rotate(12deg);
 }
 .faceoff-wrist-away-upper{
@@ -45,8 +45,8 @@
   left:56.71%;top:52.16%;width:14.352%;
   transform:rotate(12deg);
 }
-.faceoff-puck{z-index:4}
-.faceoff-puck-glint{z-index:5}
+.faceoff-puck{z-index:1}
+.faceoff-puck-glint{z-index:1}
 
 /* Space drives Portland's red stick; Enter drives Oslo's blue stick.
    Only the stick pivots: both bodies and all four gloved hands stay still. */
