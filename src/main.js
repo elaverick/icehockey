@@ -138,6 +138,7 @@ function player(teamIndex, number, role, x, y, goalie = false, line = 1, active 
     aggression: [], feistiness: PLAYER_FEISTINESS_DEFAULT,
     knockdownRecovery: 0, sprinting: false, puckPickupCooldown: 0,
     aiCooldown: Math.random() * 0.8,
+    aiCheckCooldown: 2.5 + Math.random() * 1.5,
     checkWindup: 0, animation: Math.random() * 6,
     facing: teamIndex === 0 ? 2 : 6,
     animationState: 'skate', animationTimer: 0
@@ -828,11 +829,11 @@ function applyCheckImpact(checker, target, puckNearby) {
   return 'resisted';
 }
 
-function attemptCheck(actor) {
+function attemptCheck(actor, { target: intendedTarget = null, manual = true } = {}) {
   checkAttempts += 1;
-  checkCooldown = 0.9;
+  if (manual) checkCooldown = 0.9;
   const opponents = teams[otherTeam(actor.team)].players.filter((p) => p.active && !p.goalie);
-  const target = opponents.sort((a, b) => distance(actor, a) - distance(actor, b))[0];
+  const target = intendedTarget ?? opponents.sort((a, b) => distance(actor, a) - distance(actor, b))[0];
   const targetDistance = target ? distance(actor, target) : Infinity;
   const carrying = Boolean(target && puck.owner === target.id);
   const puckDistance = target ? distance(puck, target) : Infinity;
@@ -919,6 +920,7 @@ function updatePlayers(dt, input) {
     if (p.goalie || !p.active) continue;
     p.sprinting = false;
     p.puckPickupCooldown = Math.max(0, p.puckPickupCooldown - dt);
+    p.aiCheckCooldown = Math.max(0, p.aiCheckCooldown - dt);
 
     if (puck.owner !== p.id && p.health < PLAYER_HEALTH_MAX) {
       p.health = Math.min(PLAYER_HEALTH_MAX, p.health + OFF_PUCK_HEALTH_REGEN_PER_SECOND * dt);
@@ -975,7 +977,26 @@ function updatePlayers(dt, input) {
     p.aiCooldown = Math.max(0, p.aiCooldown - dt);
   }
   resolvePlayerCollisions();
+  updateAIChecks();
   updateAIWithPuck(dt);
+}
+
+function updateAIChecks() {
+  const carrier = ownerPlayer();
+  if (!carrier || carrier.goalie || faceoff.active || state !== 'live') return;
+
+  // Non-user-controlled skaters from the defending side can close and check
+  // the current carrier. A cooldown keeps contact deliberate rather than
+  // allowing every nearby player to pile on continuously.
+  const checkers = teams[otherTeam(carrier.team)].players
+    .filter((p) => p.active && !p.goalie && p.id !== selectedPlayerId && p.aiCheckCooldown <= 0)
+    .sort((a, b) => distance(a, carrier) - distance(b, carrier));
+
+  const checker = checkers.find((p) => distance(p, carrier) <= 82);
+  if (!checker) return;
+
+  attemptCheck(checker, { target: carrier, manual: false });
+  checker.aiCheckCooldown = 3.25 + Math.random() * 1.25;
 }
 
 function resolvePlayerCollisions() {
@@ -1770,6 +1791,7 @@ function getSnapshot() {
       aggression: p.aggression.map((entry) => ({ playerId: entry.playerId, value: Number(entry.value.toFixed(2)) })),
       feistiness: p.feistiness, sprinting: p.sprinting,
       puckPickupCooldown: Number(p.puckPickupCooldown.toFixed(2)),
+      aiCheckCooldown: Number(p.aiCheckCooldown.toFixed(2)),
       knockdownRecovery: Number(p.knockdownRecovery.toFixed(2)),
       animationState: p.animationState
     })),
@@ -1833,6 +1855,10 @@ window.__ICE_HOCKEY__ = {
     if (!entry || !Number.isFinite(value)) return false;
     entry.value = clamp(value, 0, 100);
     return true;
+  },
+  setPlayerAICheckCooldown: (id, seconds = 0) => {
+    const p = findPlayer(id);
+    if (p) p.aiCheckCooldown = Math.max(0, seconds);
   },
   restartMatch,
   setPuckImageLoaded: () => puckSpriteReady,
