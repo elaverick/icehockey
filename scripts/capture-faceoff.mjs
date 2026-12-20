@@ -14,17 +14,22 @@ const page = await context.newPage();
 try {
   await page.goto(process.env.GAME_URL ?? 'http://127.0.0.1:4173');
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.ready === true);
+  await page.waitForFunction(() => {
+    const status = document.querySelector('.faceoff-lens')?.dataset.artReady;
+    return status === 'true' || status === 'error';
+  }, undefined, { timeout: 10000 });
+  const artworkStatus = await page.locator('.faceoff-lens').getAttribute('data-art-ready');
+  if (artworkStatus !== 'true') {
+    throw new Error(`Face-off art failed to load: ${artworkStatus}`);
+  }
   await page.waitForFunction(() => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'setup');
 
-  // A few early taps show the stick animation without moving the advantage meter.
-  await page.keyboard.press(' ');
-  await page.waitForTimeout(180);
-  await page.keyboard.press('Enter');
-
+  // Let the face-off reach the drop naturally. Early setup taps are timing-sensitive
+  // and can race the input cooldown, making the capture fail before the contest begins.
   await page.waitForFunction(
     () => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'drop',
     undefined,
-    { timeout: 4000 }
+    { timeout: 10000 }
   );
   await page.waitForFunction(
     () => window.__ICE_HOCKEY__?.getSnapshot().faceoff.phase === 'active',

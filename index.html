@@ -8,6 +8,7 @@
   <title>ICE HOCKEY — Arcade League</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="faceoff-art.css">
 </head>
 <body>
   <main class="cabinet" id="cabinet">
@@ -43,7 +44,16 @@
               <div class="faceoff-outer-ring"></div>
               <div class="faceoff-centre-line"></div>
               <div class="faceoff-inner-ring"></div>
-              <img class="faceoff-duel" src="./assets/faceoff-duel.png" alt="">
+              <div class="faceoff-art-layout" aria-hidden="true">
+                <img class="faceoff-art-piece faceoff-player faceoff-player-home" src="./assets/faceoff-player-red-body.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-player faceoff-player-away" src="./assets/faceoff-player-blue-body.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-stick faceoff-stick-home" src="./assets/faceoff-stick-red.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-stick faceoff-stick-away" src="./assets/faceoff-stick-blue.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-wrist faceoff-wrist-home-upper" src="./assets/faceoff-glove-red-upper.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-wrist faceoff-wrist-home-lower" src="./assets/faceoff-glove-red-lower.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-wrist faceoff-wrist-away-upper" src="./assets/faceoff-glove-blue-upper.png" alt="" draggable="false">
+                <img class="faceoff-art-piece faceoff-wrist faceoff-wrist-away-lower" src="./assets/faceoff-glove-blue-lower.png" alt="" draggable="false">
+              </div>
               <div class="faceoff-puck" aria-hidden="true"></div>
               <div class="faceoff-puck-glint" aria-hidden="true"></div>
             </div>
@@ -82,5 +92,6 @@
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/faceoff-art.js"></script>
 </body>
 </html>
